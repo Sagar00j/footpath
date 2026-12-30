@@ -120,7 +120,7 @@ const WARM_UP=.095, COOL_DOWN=.36, BURN=1;            // heart rate gained / los
 const STOP={chai:1,vada:1.2,coco:2}, BLOCK=80, GAP=12;   // a crossing point every 80 m, 12 m wide
 /* mix: what fills busy and packed footpaths. open: what still turns up on a clear one. */
 const ROUTES=[
- {name:'Morning walk',to:'station',sign:16,dist:560,goal:180,par:[90,110],gap:[2.0,3.3],finale:'rush',tight:0,
+ {name:'Morning walk',to:'home',sign:18,dist:560,goal:180,par:[90,110],gap:[2.0,3.3],finale:'rush',tight:0,
   sky:['#7fc4e8','#ffe9c4'],fog:'#f5dfbd',sun:'#ffe0ac',sunI:3.1,hemi:1.5,tint:1,
   mix:['busstop','uncles','scooters','market','chai','sheet','utility','sofa','autos','tree','slabs','cricket','cart'],open:['clear','market','hole','dog','bike','coco','cat','cycle','dogwalk']},
  {name:'Bazaar walk',to:'cinema',sign:17,dist:640,goal:205,par:[104,125],gap:[1.7,2.9],finale:'baraat',tight:.12,
@@ -172,8 +172,8 @@ const cache={}, keep=o=>{o.traverse(m=>{if(m.geometry)m.geometry.userData.shared
 
 /* ───────── Painted signs: one atlas, 4 × 8 cells ───────── */
 const SIGNS=[['शर्मा टी स्टॉल','TEA & SNACKS'],['न्यू मोहन टेलर्स','SUITS & SHIRTS'],['आनंद मेडिकल','CHEMIST'],['लकी मोबाइल','REPAIR IN 10 MIN'],['गुप्ता स्वीट मार्ट','PURE GHEE'],['पूजा साड़ी सेंटर','FIXED RATE'],['बाबा ज़ेरॉक्स','COPY 2 RUPEES'],['रॉयल हेयर कटिंग','GENTS PARLOUR'],['संगम हार्डवेयर','PIPES & PAINT'],['अपना जूस सेंटर','NO ICE EXTRA'],['किरण किराना','GENERAL STORE'],['भारत इलेक्ट्रिकल्स','FAN & COOLER'],['माँ की रसोई','PURE VEG'],['सफल क्लासेस','10TH 12TH MATHS'],['चश्मा घर','EYE TEST FREE'],['स्टार फुटवेयर','CHAPPAL & SHOES'],
- ['रेलवे स्टेशन','RAILWAY STATION'],['सपना टॉकीज़','HOUSEFULL'],['अपना घर सोसायटी','NO PARKING AT GATE'],['पैदल पथ','FOOTPATH'],['काम चालू है','SORRY FOR THE TROUBLE'],['वडा पाव','HOT HOT HOT'],['चाय','CUTTING'],['हॉर्न ओके प्लीज़','HORN OK PLEASE'],
- ['उद्यान बंद है','GARDEN CLOSED'],['जॉगिंग ट्रैक','UNDER REPAIR'],['वार्ड हेल्पडेस्क','REPORT A BROKEN PATH'],['रास्ता इधर से','DETOUR: FOLLOW CONES'],['बस स्टॉप','BUS STOP'],['सब्ज़ी मंडी','MARKET EDGE'],['नारियल पानी','COCONUT WATER'],['रिक्शा स्टैंड','AUTO STAND']];
+ ['वडा पाव सेंटर','FRESH & HOT'],['सपना टॉकीज़','HOUSEFULL'],['अपना घर सोसायटी','NO PARKING AT GATE'],['पैदल पथ','FOOTPATH'],['काम चालू है','SORRY FOR THE TROUBLE'],['वडा पाव','HOT HOT HOT'],['चाय','CUTTING'],['हॉर्न ओके प्लीज़','HORN OK PLEASE'],
+ ['फूल भंडार','FLOWER SHOP'],['जॉगिंग ट्रैक','UNDER REPAIR'],['वार्ड हेल्पडेस्क','REPORT A BROKEN PATH'],['रास्ता इधर से','DETOUR: FOLLOW CONES'],['बस स्टॉप','BUS STOP'],['सब्ज़ी मंडी','MARKET EDGE'],['नारियल पानी','COCONUT WATER'],['रिक्शा स्टैंड','AUTO STAND']];
 const INK=[['#c4161c','#ffe14a'],['#0f4fa8','#ffffff'],['#ffffff','#0a7d3c'],['#ffd21f','#c4161c'],['#d81b6a','#fff6d0'],['#6a1b8a','#ffd21f'],['#0a7d3c','#ffffff'],['#fff3d0','#0f4fa8']];
 const sc=document.createElement('canvas');sc.width=2048;sc.height=1024;
 const signTex=new THREE.CanvasTexture(sc);signTex.colorSpace=THREE.SRGBColorSpace;signTex.anisotropy=8;
@@ -357,14 +357,37 @@ function bike(c,sh){const b=new Build();wheel(b,.31,.11,0,.31,.65);wheel(b,.31,.
 /* ───────── Sound, all synthesised ───────── */
 let ac,master,muted=false,nextBeat=0,beat=0;
 function wake(){if(!ac){try{ac=new(window.AudioContext||webkitAudioContext)()}catch{return}master=ac.createGain();master.gain.value=muted?0:.5;master.connect(ac.destination);
-  const n=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),d=n.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){l=l*.98+(Math.random()*2-1)*.02;d[i]=l*6}noiseBuf=n;hum=ac.createBufferSource();hum.buffer=n;hum.loop=true;const g=ac.createGain();g.gain.value=.12;hum.connect(g).connect(master);hum.start()}ac.resume?.()}
+  const n=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),d=n.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){l=l*.98+(Math.random()*2-1)*.02;d[i]=l*6}noiseBuf=n;street(n)}ac.resume?.()}
 let noiseBuf,hum;
 function tone(f,d,{type='sine',v=.2,to,at=0}={}){if(!ac)return;const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(master);o.start(t);o.stop(t+d)}
 function hiss(d,v,f=2000,at=0){if(!ac)return;const t=ac.currentTime+at,s=ac.createBufferSource(),b=ac.createBiquadFilter(),g=ac.createGain();s.buffer=noiseBuf;b.type='bandpass';b.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(b).connect(g).connect(master);s.start(t,Math.random());s.stop(t+d)}
 const horn=(k,v=.09)=>{const f=k==='bus'||k==='truck'?[196,247]:k==='bike'?[520,660]:[370,466];for(const at of[0,.2])for(const q of f)tone(q,.16,{type:'square',v,at})};
-const bell=()=>{for(const at of[0,.09,.3,.39])tone(2100,.12,{type:'triangle',v:.1,at})},meow=()=>{tone(620,.16,{type:'sawtooth',v:.06,to:880});tone(880,.28,{type:'sawtooth',v:.06,to:470,at:.15})},moo=()=>tone(170,.7,{type:'sawtooth',v:.12,to:118});
-const bark=()=>{for(const at of[0,.18])tone(520,.11,{type:'sawtooth',v:.16,to:210,at})};
-function music(){if(!ac||G.mode!=='play')return;if(nextBeat<ac.currentTime)nextBeat=ac.currentTime+.05;while(nextBeat<ac.currentTime+.15){const at=nextBeat-ac.currentTime,s=beat++%16;
+const bell=()=>{for(const at of[0,.09,.3,.39])tone(2100,.12,{type:'triangle',v:.1,at})},moo=()=>tone(170,.7,{type:'sawtooth',v:.12,to:118});
+/* Street, animals and baraat, all built from oscillators and noise */
+let amb,ambT=0,bandT=0,bandN=0;
+function street(n){amb=ac.createGain();amb.gain.value=0;amb.connect(master);const layer=(f,q,v,type,rate,wob)=>{const o=ac.createBufferSource(),b=ac.createBiquadFilter(),g=ac.createGain();o.buffer=n;o.loop=true;o.playbackRate.value=rate;b.type=type;b.frequency.value=f;b.Q.value=q;g.gain.value=v;if(wob){const l=ac.createOscillator(),d=ac.createGain();l.frequency.value=wob;d.gain.value=v*.45;l.connect(d).connect(g.gain);l.start()}o.connect(b).connect(g).connect(amb);o.start(0,Math.random())};
+ layer(170,.6,1.5,'lowpass',1,.11);layer(420,1.2,2.6,'bandpass',1.3,2.7);layer(900,1.6,3.2,'bandpass',.8,3.9);layer(1900,1.2,2.2,'bandpass',1.1,1.7)}
+const panner=p=>{const n=ac.createStereoPanner?ac.createStereoPanner():ac.createGain();if(n.pan)n.pan.value=p;return n};
+function autoPass(at=0,v=.75){if(!ac)return;const t=ac.currentTime+at,d=3.4,o=ac.createOscillator(),b=ac.createBiquadFilter(),g=ac.createGain(),p=panner(0),l=ac.createOscillator(),c=ac.createGain(),k=ac.createGain();o.type='sawtooth';o.frequency.setValueAtTime(74,t);o.frequency.linearRampToValueAtTime(60,t+d);l.type='square';l.frequency.value=17;c.gain.value=.5;k.gain.value=.5;l.connect(c).connect(k.gain);b.type='lowpass';b.frequency.value=620;g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(v,t+d*.45);g.gain.linearRampToValueAtTime(.001,t+d);if(p.pan){p.pan.setValueAtTime(-.9,t);p.pan.linearRampToValueAtTime(.3,t+d)}o.connect(b).connect(k).connect(g).connect(p).connect(amb||master);o.start(t);l.start(t);o.stop(t+d);l.stop(t+d)}
+function farHorn(at=0){for(const[f,o]of pick([[[392,0],[494,0]],[[330,0],[415,0]],[[523,0],[523,.22]]]))tone(f,.2,{type:'square',v:.03,at:at+o})}
+function ambience(){if(!ac||!amb)return;amb.gain.setTargetAtTime(G.mode==='play'?.1:0,ac.currentTime,.4);if(G.mode!=='play')return;const t=ac.currentTime;if(t<ambT)return;ambT=t+rnd(1.1,2.8);const q=Math.random();q<.42?autoPass():q<.86?farHorn():tone(2100,.12,{type:'triangle',v:.02})}
+/* One bark: a rough falling voice plus a burst of breath */
+function woof(at,f,v){if(!ac)return;const t=ac.currentTime+at,b=ac.createBiquadFilter(),g=ac.createGain();b.type='bandpass';b.frequency.setValueAtTime(1150,t);b.frequency.exponentialRampToValueAtTime(480,t+.16);b.Q.value=1.1;g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.001,t+.19);b.connect(g).connect(master);
+ for(const[k,type]of[[1,'sawtooth'],[1.51,'square'],[.5,'sawtooth']]){const o=ac.createOscillator();o.type=type;o.frequency.setValueAtTime(f*k*1.25,t);o.frequency.exponentialRampToValueAtTime(f*k*.55,t+.18);o.connect(b);o.start(t);o.stop(t+.2)}hiss(.09,v*1.1,1300,at)}
+const bark=()=>{const f=rnd(250,390),n=Math.random()<.4?3:2;for(let i=0;i<n;i++)woof(i*rnd(.23,.29),f*rnd(.93,1.08),1.3)};
+function meow(){if(!ac)return;const t=ac.currentTime,d=rnd(.55,.8),f=rnd(480,620),mix=ac.createGain(),o=ac.createOscillator(),o2=ac.createOscillator(),l=ac.createOscillator(),ld=ac.createGain();l.frequency.value=6.5;ld.gain.value=9;l.connect(ld);mix.gain.setValueAtTime(.001,t);mix.gain.exponentialRampToValueAtTime(1.3,t+.07);mix.gain.setValueAtTime(1.3,t+d*.55);mix.gain.exponentialRampToValueAtTime(.001,t+d);
+ for(const[q,type]of[[o,'sawtooth'],[o2,'triangle']]){q.type=type;q.frequency.setValueAtTime(f*.82,t);q.frequency.linearRampToValueAtTime(f*1.35,t+d*.32);q.frequency.linearRampToValueAtTime(f*.78,t+d);ld.connect(q.frequency)}
+ for(const[a,b,c,q,v]of[[700,1500,620,5,.9],[1900,2700,1500,7,.5]]){const F=ac.createBiquadFilter(),g=ac.createGain();F.type='bandpass';F.Q.value=q;F.frequency.setValueAtTime(a,t);F.frequency.linearRampToValueAtTime(b,t+d*.35);F.frequency.linearRampToValueAtTime(c,t+d);g.gain.value=v;o.connect(F);o2.connect(F);F.connect(g).connect(mix)}mix.connect(master);for(const x of[o,o2,l]){x.start(t);x.stop(t+d+.02)}}
+/* Baraat: dhol, brass and whistles. near is 0 to 1 and sets the volume as you walk up to it */
+function brass(f,d,at,v){const t=ac.currentTime+at,b=ac.createBiquadFilter(),g=ac.createGain();b.type='lowpass';b.frequency.setValueAtTime(700,t);b.frequency.linearRampToValueAtTime(2600,t+.05);b.frequency.linearRampToValueAtTime(1300,t+d);g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(v,t+.03);g.gain.setValueAtTime(v,t+d*.7);g.gain.linearRampToValueAtTime(.001,t+d);for(const k of[1,1.006,2]){const o=ac.createOscillator();o.type='sawtooth';o.frequency.value=f*k;o.connect(b);o.start(t);o.stop(t+d+.02)}b.connect(g).connect(master)}
+function dholLow(at,v){tone(125,.26,{v:v,to:52,at});hiss(.04,v*.5,260,at)}
+function dholHigh(at,v){hiss(.05,v*1.3,2300,at);tone(410,.06,{type:'triangle',v:v*.6,to:300,at})}
+const RIFF=[0,0,3,5,7,,5,3, 5,,3,0,-2,,0,, 7,7,8,7,5,,3,5, 3,,0,-2,0,,,];
+function baraatBand(near){if(!ac||near<=0)return;if(bandT<ac.currentTime)bandT=ac.currentTime+.04;while(bandT<ac.currentTime+.16){const at=bandT-ac.currentTime,k=bandN++%32,s=k%8,v=near*1.8;
+  if(s===0||s===3||s===6)dholLow(at,.5*v);if(s!==0&&s!==4||k%16>11)dholHigh(at,.2*v);if(s===4)dholHigh(at,.34*v);const n=RIFF[k];if(n!==undefined)for(const h of[1,1.5])brass(294*2**(n/12)*h,.2,at,(h===1?.085:.035)*v);
+  if(k===30&&Math.random()<.7){tone(1900,.5,{v:.05*v,to:2700,at})}bandT+=.128}}
+function bandNear(){let d=99;for(const t of things)if(t.talk==='baraat'&&!t.gone)d=Math.min(d,Math.abs(t.z-G.z)+(t.side===sideOf(G.x)?0:9));return clamp(1-(d-3)/42,0,1)**1.4}
+function music(){if(!ac||G.mode!=='play')return;const near=bandNear();baraatBand(near);if(near>.12){nextBeat=ac.currentTime+.05;return}if(nextBeat<ac.currentTime)nextBeat=ac.currentTime+.05;while(nextBeat<ac.currentTime+.15){const at=nextBeat-ac.currentTime,s=beat++%16;
   if([0,3,6,10,12].includes(s))tone(110,.22,{v:.22,to:62,at});if([2,4,7,8,11,14,15].includes(s))tone(s%4?430:360,.07,{type:'triangle',v:.1,at});if(s%2)hiss(.03,.1,6000,at);
   const mel=[0,,4,,7,,4,2,0,,-3,,2,,0,];if(mel[s]!==undefined&&(beat>>5)%2)tone(294*2**(mel[s]/12),.17,{type:'triangle',v:.055,at});nextBeat+=lerp(.165,.108,G.hr||0)}}
 
@@ -427,8 +450,8 @@ function say2(t,text,d){t.upd=()=>{if(!t.said&&G.z-t.z<d&&G.z>t.z&&sideOf(G.x)==
 const TALK={
  bump:['Dekh ke chalo na!','Arre, dikhta nahi kya?','Dhakka kyun maar raha hai?','O hello! Aankhen khol ke!','Kya yaar… seedha chal!','Itni kya jaldi hai?','Abe, dhyan kidhar hai?','Pair pe chadh gaya yaar!','Baghun chal na!','Ae bhau, dhakka nako!','Side se nahi ja sakta?','Arre arre arre!'],
  brush:['Arre, dheere!','Takrayega kya?','Thoda door se, boss','Ghus hi ja mere andar!','Hawa aane de!','Jagah dikh rahi hai na?'],
- pass:['Subah subah hero ban raha hai','Walk pe? Is footpath pe?','Garden band hai kya?','Kal se main bhi…','Kitna vajan kam hua?','Arre, kidhar chale?','Joote naye lagte hain','Akele akele?','Himmat hai boss','Aage aur kharab hai, bata raha hoon'],
- fast:['Kya bhaag raha hai!','Train chhoot rahi hai kya?','Race lagi hai kya?','Dheere, gir jaayega!','Peeche kutta hai kya?','Oho, Olympics!'],
+ pass:['Subah subah hero ban raha hai','Walk pe? Is footpath pe?','Kal se main bhi…','Kitna vajan kam hua?','Arre, kidhar chale?','Joote naye lagte hain','Akele akele?','Himmat hai boss','Aage aur kharab hai, bata raha hoon'],
+ fast:['Kya bhaag raha hai!','Race lagi hai kya?','Dheere, gir jaayega!','Peeche kutta hai kya?','Oho, Olympics!'],
  room:['Haan haan, ja na','Jagah hai na, nikal','Ruk na yaar, hat raha hoon','Achha baba, jao','Kidhar hatun? Hawa mein?','Bol toh aaram se','Haan ja, ja','Road bhi hai, pata hai na?','Arre haan, aa jao','Ho ho, ja na bhau'],
  ask:['Side please!','Bhai, side!','Side do zara!','Arre hato yaar!','Thoda jagah do!','Side side side!'],
  queue:['Line hai idhar!','Beech mein mat ghus!','Line mein aa na!','Sab khade hain, tu bhi reh','Main pehle se khada hoon'],
@@ -582,7 +605,7 @@ function load(lv){const L=ROUTES[lv];G.lv=lv;G.t=0;world.traverse(o=>{if(o.geome
  const zebra=()=>make('zebra',()=>{const b=new Build();for(let x=-2.9;x>-14.1;x-=.95)b.box(.5,.02,5,x,.015,0,'#f2efe6');b.box(5.4,.02,.3,-5,.016,-6.4,'#f2efe6');b.box(5.4,.02,.3,-11.8,.016,6.4,'#f2efe6');return b.done(false)});
  const MOVERS=['cycle','dogwalk','cat','cowwalk','overtake','dogrun','bike'];
  for(const q of[0,1]){other=!!q;let bag=[],last,obag=[],owed=[];const todo=[...MOVERS].sort(()=>Math.random()-.5);for(let i=0;i<blocks;i++){const lev=levels[q][i],top=-i*BLOCK,end=top-BLOCK+2,p=clamp(i*BLOCK/L.dist,0,1);
-   if(i){if((i+q)%2){const g=P.arch([24,25,19][(i+q>>1)%3]);put(g,0,top-GAP-1,0,0,'deco');g.position.x=q?CX-.4:0}const t=tag(['OPEN AHEAD','BUSY AHEAD','PACKED AHEAD'][lev],['#1f9d55','#ffd21f','#c4001d'][lev],lev===1?'#23120b':'#fff');t.scale.set(3.4,.85,1);const h=new THREE.Group();h.add(t);t.position.y=3.9;put(h,0,top-GAP-.8,0,0,'deco',{board:1})}
+   if(i){if((i+q)%2){const g=P.arch([25,19][(i+q>>1)%2]);put(g,0,top-GAP-1,0,0,'deco');g.position.x=q?CX-.4:0}const t=tag(['OPEN AHEAD','BUSY AHEAD','PACKED AHEAD'][lev],['#1f9d55','#ffd21f','#c4001d'][lev],lev===1?'#23120b':'#fff');t.scale.set(3.4,.85,1);const h=new THREE.Group();h.add(t);t.position.y=3.9;put(h,0,top-GAP-.8,0,0,'deco',{board:1})}
    if(!q&&['signal','zebra'].includes(xing[i].type)){const g=zebra();put(g,0,top-GAP/2,0,0,'deco');g.position.set(0,0,top-GAP/2);if(xing[i].type==='signal')for(const[x,z]of[[-2,top-.6],[CX+2,top-.6],[MID,top-GAP+1]]){const p=P.signal(),R=new THREE.Mesh(new THREE.SphereGeometry(.13,10,8),new THREE.MeshBasicMaterial({color:'#f22'})),W=new THREE.Mesh(R.geometry,new THREE.MeshBasicMaterial({color:'#2f6'}));R.position.set(0,3.3,.12);W.position.set(0,2.92,.12);p.add(R,W);put(p,x,z,0,0,'deco');signals.push({R,W,c:xing[i]});if(x>-3||x<CX+3)things.push({x,z,w:.08,d:.08,kind:'solid',h:9})}}
    let z=top-(i?GAP+4:14);
    if(i===fin&&L.finale!=='dogs'){const fz=z-(L.finale==='rush'?26:10);fit=narrowest(q,fz+6,fz-32);PIECE[L.finale](fz);fit=-2.25;continue}
@@ -804,7 +827,7 @@ function finish(won,why){G.mode='end';const L=ROUTES[G.lv],k=Math.floor(G.kcal),
 
 /* ───────── Start ───────── */
 let acc=0,prev=performance.now();
-function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-prev)/1000);prev=now;if(G.mode==='play'){G.slow=Math.max(0,G.slow-dt);acc+=dt*(G.slow>0?.4:1);while(acc>=1/60&&G.mode==='play'){step(1/60);acc-=1/60}music()}frame(dt,now/1000)}
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-prev)/1000);prev=now;if(G.mode==='play'){G.slow=Math.max(0,G.slow-dt);acc+=dt*(G.slow>0?.4:1);while(acc>=1/60&&G.mode==='play'){step(1/60);acc-=1/60}music()}ambience();frame(dt,now/1000)}
 const fonts=Promise.all([document.fonts.load('400 40px Modak','अFootpath'),document.fonts.load('800 24px "Baloo 2"','अA')]).catch(()=>{});
 Promise.race([fonts,new Promise(r=>setTimeout(r,2500))]).then(()=>{paintSigns();menu();requestAnimationFrame(loop);fonts.then(paintSigns)});
 window.footpath={renderer,G,step,begin,keys,jump,shout,get things(){return things},get cars(){return cars},get levels(){return levels},LANES,loc,ground,onPath,offRoad,segAt,edgeAt,wallAt,get kerb(){return EDGE},inWalk,get xing(){return xing},get rails(){return rails},TALK,chat,ROUTES};
