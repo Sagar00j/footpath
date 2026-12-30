@@ -17,8 +17,8 @@ The doctor said walk and burn calories. The city left little place to walk. Burn
 
 ## Run it locally
 
-Everything is in `index.html`. Open it in a browser with an internet connection, which it needs for three.js and the fonts.
+The game is in `index.html` and its recorded sounds are in `sounds.js`. Keep them in the same folder. Open it in a browser with an internet connection, which it needs for three.js and the fonts.
 
 ## Credits
 
-Built with [three.js](https://threejs.org). Every footpath is different, and this street mixes examples. Some details come from the [Andheri walkability walk](https://questionofcities.org/mapping-neighbourhoods-one-by-one-to-improve-walkability/) by Question of Cities.
+Built with [three.js](https://threejs.org). Every footpath is different, and this street mixes examples. Some details come from the [Andheri walkability walk](https://questionofcities.org/mapping-neighbourhoods-one-by-one-to-improve-walkability/) by Question of Cities. Voices, music and sound effects were made with ElevenLabs.

@@ -361,8 +361,20 @@ function wake(){if(!ac){try{ac=new(window.AudioContext||webkitAudioContext)()}ca
 let noiseBuf,hum;
 function tone(f,d,{type='sine',v=.2,to,at=0}={}){if(!ac)return;const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(master);o.start(t);o.stop(t+d)}
 function hiss(d,v,f=2000,at=0){if(!ac)return;const t=ac.currentTime+at,s=ac.createBufferSource(),b=ac.createBiquadFilter(),g=ac.createGain();s.buffer=noiseBuf;b.type='bandpass';b.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(b).connect(g).connect(master);s.start(t,Math.random());s.stop(t+d)}
-const horn=(k,v=.09)=>{const f=k==='bus'||k==='truck'?[196,247]:k==='bike'?[520,660]:[370,466];for(const at of[0,.2])for(const q of f)tone(q,.16,{type:'square',v,at})};
-const bell=()=>{for(const at of[0,.09,.3,.39])tone(2100,.12,{type:'triangle',v:.1,at})},moo=()=>tone(170,.7,{type:'sawtooth',v:.12,to:118});
+const horn=(k,v=.09)=>{if(k==='bus'||k==='truck'?shot('bus',v*7,0,k==='truck'?.86:1):(shot('auto',v*7,0,k==='bike'?1.22:k==='auto'?1:.8)&&shot('auto',v*7,.24,k==='bike'?1.22:k==='auto'?1:.8)))return;const f=k==='bus'||k==='truck'?[196,247]:k==='bike'?[520,660]:[370,466];for(const at of[0,.2])for(const q of f)tone(q,.16,{type:'square',v,at})};
+const bell=()=>{if(shot('bell',.9)&&shot('bell',.8,.3))return;for(const at of[0,.09,.3,.39])tone(2100,.12,{type:'triangle',v:.1,at})},moo=()=>shot('cow',.9)||tone(170,.7,{type:'sawtooth',v:.12,to:118});
+/* Recorded sound (sounds.js). Everything below also has a built-in version, used until the file has loaded */
+const REC={},LOOP={};let AUD=null,talking=[],band=0;
+{const el=document.createElement('script');el.src='sounds.js';el.onload=()=>{AUD=window.FP_AUDIO;if(ac)decode()};document.head.append(el)}
+async function decode(){if(!AUD||AUD.busy||!ac)return;AUD.busy=1;for(const[k,b]of Object.entries(AUD.files)){try{const bin=atob(b),u=new Uint8Array(bin.length);for(let i=0;i<u.length;i++)u[i]=bin.charCodeAt(i);AUD.files[k]=0;REC[k]=await new Promise((y,n)=>{const p=ac.decodeAudioData(u.buffer,y,n);p&&p.catch&&p.catch(n)});if(AUD.loops[k])startLoop(k)}catch(e){console.warn('sound',k,e)}}}
+function startLoop(k){const o=ac.createBufferSource(),g=ac.createGain(),[a,b]=AUD.loops[k];o.buffer=REC[k];o.loop=true;o.loopStart=a;o.loopEnd=b;g.gain.value=0;o.connect(g).connect(master);o.start(0,a);LOOP[k]={o,g}}
+function clip(c,v=1,pan=0,at=0,rate=1){const o=ac.createBufferSource(),g=ac.createGain(),p=panner(clamp(pan,-.8,.8));o.buffer=REC[c[0]];o.playbackRate.value=rate;g.gain.value=v;o.connect(g).connect(p).connect(master);o.start(ac.currentTime+at,c[1],c[2]);return o}
+const shot=(k,v,at=0,rate=1,pan=0)=>{const c=ac&&AUD&&REC.fx&&AUD.fx[k];if(!c)return false;clip(c,v,pan,at,rate);return true};
+/* Speak a line if it was recorded: louder up close, at most two people at once. Returns its length */
+function speak(text,pos){if(!ac||!AUD)return 0;const c=AUD.lines[text.replace('?!','?')];if(!c||!REC[c[0]])return 0;const now=ac.currentTime;talking=talking.filter(t=>t>now);const me=c[0]==='me';if(!me&&talking.length>1)return 0;
+ pos();const dz=V.z-G.z,dx=V.x-G.x,d=me?0:Math.hypot(dx,dz);clip(c,1.5*(me?1:clamp(1.15-d/26,.25,1)),me?0:dx/6);talking.push(now+c[2]);return c[2]}
+function mixer(){if(!ac)return;const t=ac.currentTime,on=G.mode==='play',set=(k,v,s=.25)=>LOOP[k]&&LOOP[k].g.gain.setTargetAtTime(v,t,s),near=on?bandNear():0,busy=talking.some(x=>x>t),wet=!!ROUTES[G.lv]?.rain;band=near;
+ set('street',on?.75:0);set('baraat',near*.95,.15);const m=on?(1-near)*(busy?.38:.7):0;set('day',wet?0:m);set('night',wet?m:0);for(const k of['day','night'])if(LOOP[k])LOOP[k].o.playbackRate.setTargetAtTime(1+.07*(G.hr||0),t,1)}
 /* Street, animals and baraat, all built from oscillators and noise */
 let amb,ambT=0,bandT=0,bandN=0;
 function street(n){amb=ac.createGain();amb.gain.value=0;amb.connect(master);const layer=(f,q,v,type,rate,wob)=>{const o=ac.createBufferSource(),b=ac.createBiquadFilter(),g=ac.createGain();o.buffer=n;o.loop=true;o.playbackRate.value=rate;b.type=type;b.frequency.value=f;b.Q.value=q;g.gain.value=v;if(wob){const l=ac.createOscillator(),d=ac.createGain();l.frequency.value=wob;d.gain.value=v*.45;l.connect(d).connect(g.gain);l.start()}o.connect(b).connect(g).connect(amb);o.start(0,Math.random())};
@@ -370,12 +382,12 @@ function street(n){amb=ac.createGain();amb.gain.value=0;amb.connect(master);cons
 const panner=p=>{const n=ac.createStereoPanner?ac.createStereoPanner():ac.createGain();if(n.pan)n.pan.value=p;return n};
 function autoPass(at=0,v=.75){if(!ac)return;const t=ac.currentTime+at,d=3.4,o=ac.createOscillator(),b=ac.createBiquadFilter(),g=ac.createGain(),p=panner(0),l=ac.createOscillator(),c=ac.createGain(),k=ac.createGain();o.type='sawtooth';o.frequency.setValueAtTime(74,t);o.frequency.linearRampToValueAtTime(60,t+d);l.type='square';l.frequency.value=17;c.gain.value=.5;k.gain.value=.5;l.connect(c).connect(k.gain);b.type='lowpass';b.frequency.value=620;g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(v,t+d*.45);g.gain.linearRampToValueAtTime(.001,t+d);if(p.pan){p.pan.setValueAtTime(-.9,t);p.pan.linearRampToValueAtTime(.3,t+d)}o.connect(b).connect(k).connect(g).connect(p).connect(amb||master);o.start(t);l.start(t);o.stop(t+d);l.stop(t+d)}
 function farHorn(at=0){for(const[f,o]of pick([[[392,0],[494,0]],[[330,0],[415,0]],[[523,0],[523,.22]]]))tone(f,.2,{type:'square',v:.03,at:at+o})}
-function ambience(){if(!ac||!amb)return;amb.gain.setTargetAtTime(G.mode==='play'?.1:0,ac.currentTime,.4);if(G.mode!=='play')return;const t=ac.currentTime;if(t<ambT)return;ambT=t+rnd(1.1,2.8);const q=Math.random();q<.42?autoPass():q<.86?farHorn():tone(2100,.12,{type:'triangle',v:.02})}
+function ambience(){mixer();if(!ac||!amb)return;if(LOOP.street){amb.gain.setTargetAtTime(0,ac.currentTime,.4);return}amb.gain.setTargetAtTime(G.mode==='play'?.1:0,ac.currentTime,.4);if(G.mode!=='play')return;const t=ac.currentTime;if(t<ambT)return;ambT=t+rnd(1.1,2.8);const q=Math.random();q<.42?autoPass():q<.86?farHorn():tone(2100,.12,{type:'triangle',v:.02})}
 /* One bark: a rough falling voice plus a burst of breath */
 function woof(at,f,v){if(!ac)return;const t=ac.currentTime+at,b=ac.createBiquadFilter(),g=ac.createGain();b.type='bandpass';b.frequency.setValueAtTime(1150,t);b.frequency.exponentialRampToValueAtTime(480,t+.16);b.Q.value=1.1;g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.001,t+.19);b.connect(g).connect(master);
  for(const[k,type]of[[1,'sawtooth'],[1.51,'square'],[.5,'sawtooth']]){const o=ac.createOscillator();o.type=type;o.frequency.setValueAtTime(f*k*1.25,t);o.frequency.exponentialRampToValueAtTime(f*k*.55,t+.18);o.connect(b);o.start(t);o.stop(t+.2)}hiss(.09,v*1.1,1300,at)}
-const bark=()=>{const f=rnd(250,390),n=Math.random()<.4?3:2;for(let i=0;i<n;i++)woof(i*rnd(.23,.29),f*rnd(.93,1.08),1.3)};
-function meow(){if(!ac)return;const t=ac.currentTime,d=rnd(.55,.8),f=rnd(480,620),mix=ac.createGain(),o=ac.createOscillator(),o2=ac.createOscillator(),l=ac.createOscillator(),ld=ac.createGain();l.frequency.value=6.5;ld.gain.value=9;l.connect(ld);mix.gain.setValueAtTime(.001,t);mix.gain.exponentialRampToValueAtTime(1.3,t+.07);mix.gain.setValueAtTime(1.3,t+d*.55);mix.gain.exponentialRampToValueAtTime(.001,t+d);
+const bark=()=>{if(REC.fx){const k=pick(['dog1','dog2','dog3']),n=Math.random()<.4?3:2,p=rnd(.92,1.1);for(let i=0;i<n;i++)shot(k,.95,i*rnd(.3,.42),p*rnd(.96,1.05));return}const f=rnd(250,390),n=Math.random()<.4?3:2;for(let i=0;i<n;i++)woof(i*rnd(.23,.29),f*rnd(.93,1.08),1.3)};
+function meow(){if(!ac||shot(pick(['cat1','cat2','cat3']),1,0,rnd(.94,1.1)))return;const t=ac.currentTime,d=rnd(.55,.8),f=rnd(480,620),mix=ac.createGain(),o=ac.createOscillator(),o2=ac.createOscillator(),l=ac.createOscillator(),ld=ac.createGain();l.frequency.value=6.5;ld.gain.value=9;l.connect(ld);mix.gain.setValueAtTime(.001,t);mix.gain.exponentialRampToValueAtTime(1.3,t+.07);mix.gain.setValueAtTime(1.3,t+d*.55);mix.gain.exponentialRampToValueAtTime(.001,t+d);
  for(const[q,type]of[[o,'sawtooth'],[o2,'triangle']]){q.type=type;q.frequency.setValueAtTime(f*.82,t);q.frequency.linearRampToValueAtTime(f*1.35,t+d*.32);q.frequency.linearRampToValueAtTime(f*.78,t+d);ld.connect(q.frequency)}
  for(const[a,b,c,q,v]of[[700,1500,620,5,.9],[1900,2700,1500,7,.5]]){const F=ac.createBiquadFilter(),g=ac.createGain();F.type='bandpass';F.Q.value=q;F.frequency.setValueAtTime(a,t);F.frequency.linearRampToValueAtTime(b,t+d*.35);F.frequency.linearRampToValueAtTime(c,t+d);g.gain.value=v;o.connect(F);o2.connect(F);F.connect(g).connect(mix)}mix.connect(master);for(const x of[o,o2,l]){x.start(t);x.stop(t+d+.02)}}
 /* Baraat: dhol, brass and whistles. near is 0 to 1 and sets the volume as you walk up to it */
@@ -387,7 +399,7 @@ function baraatBand(near){if(!ac||near<=0)return;if(bandT<ac.currentTime)bandT=a
   if(s===0||s===3||s===6)dholLow(at,.5*v);if(s!==0&&s!==4||k%16>11)dholHigh(at,.2*v);if(s===4)dholHigh(at,.34*v);const n=RIFF[k];if(n!==undefined)for(const h of[1,1.5])brass(294*2**(n/12)*h,.2,at,(h===1?.085:.035)*v);
   if(k===30&&Math.random()<.7){tone(1900,.5,{v:.05*v,to:2700,at})}bandT+=.128}}
 function bandNear(){let d=99;for(const t of things)if(t.talk==='baraat'&&!t.gone)d=Math.min(d,Math.abs(t.z-G.z)+(t.side===sideOf(G.x)?0:9));return clamp(1-(d-3)/42,0,1)**1.4}
-function music(){if(!ac||G.mode!=='play')return;const near=bandNear();baraatBand(near);if(near>.12){nextBeat=ac.currentTime+.05;return}if(nextBeat<ac.currentTime)nextBeat=ac.currentTime+.05;while(nextBeat<ac.currentTime+.15){const at=nextBeat-ac.currentTime,s=beat++%16;
+function music(){if(!ac||G.mode!=='play'||LOOP.day&&LOOP.night&&LOOP.baraat)return;const near=bandNear();if(!LOOP.baraat)baraatBand(near);if(near>.12){nextBeat=ac.currentTime+.05;return}if(nextBeat<ac.currentTime)nextBeat=ac.currentTime+.05;while(nextBeat<ac.currentTime+.15){const at=nextBeat-ac.currentTime,s=beat++%16;
   if([0,3,6,10,12].includes(s))tone(110,.22,{v:.22,to:62,at});if([2,4,7,8,11,14,15].includes(s))tone(s%4?430:360,.07,{type:'triangle',v:.1,at});if(s%2)hiss(.03,.1,6000,at);
   const mel=[0,,4,,7,,4,2,0,,-3,,2,,0,];if(mel[s]!==undefined&&(beat>>5)%2)tone(294*2**(mel[s]/12),.17,{type:'triangle',v:.055,at});nextBeat+=lerp(.165,.108,G.hr||0)}}
 
@@ -443,7 +455,7 @@ const mx=x=>other?CX-near(x):near(x),loc=x=>x<MID?CX-x:x,sideOf=x=>x<MID?1:0,inG
 const shade=new THREE.Mesh(new THREE.CircleGeometry(.36,16),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.3}));shade.rotation.x=-Math.PI/2;scene.add(shade);
 /* thing: x,z half-sizes w,d, height h, kind solid|trip|hole|bike|zone|deco */
 function put(o,x,z,w,d,kind,ex={}){const X=mx(x);const fl=ground(X,z);o.position.set(X,fl,z);world.add(o);const t={o,x:X,z,w,d,kind,h:2,fl,side:other?1:0,...ex};things.push(t);return t}
-const human=(x,z,face,ex={})=>{const p=person(Math.random()*9|0);p.rotation.y=other?-face:face;return put(p,x,z,.27,.24,'solid',{person:true,folk:1,talk:'bump',homeX:mx(x),ph:rnd(6),...ex})};
+const human=(x,z,face,ex={})=>{const lady=ex.lady??(Math.random()<.36),p=person(pick(lady?[1,4,7]:[0,2,3,5,6,8]));p.rotation.y=other?-face:face;return put(p,x,z,.27,.24,'solid',{person:true,folk:1,talk:'bump',homeX:mx(x),ph:rnd(6),...ex,lady})};
 function say2(t,text,d){t.upd=()=>{if(!t.said&&G.z-t.z<d&&G.z>t.z&&sideOf(G.x)===t.side){t.said=1;say(TALK[text]?chat(text):text,()=>V.set(t.x,2.4,t.z),'',2.2)}}}
 /* What people on the street say. Blunt, teasing, helpful, busy: mixed on purpose, never abusive.
    chat(kind) goes through a kind's lines in random order before repeating any. */
@@ -452,21 +464,27 @@ const TALK={
  brush:['Arre, dheere!','Takrayega kya?','Thoda door se, boss','Ghus hi ja mere andar!','Hawa aane de!','Jagah dikh rahi hai na?'],
  pass:['Subah subah hero ban raha hai','Walk pe? Is footpath pe?','Kal se main bhi…','Kitna vajan kam hua?','Arre, kidhar chale?','Joote naye lagte hain','Akele akele?','Himmat hai boss','Aage aur kharab hai, bata raha hoon'],
  fast:['Kya bhaag raha hai!','Race lagi hai kya?','Dheere, gir jaayega!','Peeche kutta hai kya?','Oho, Olympics!'],
- room:['Haan haan, ja na','Jagah hai na, nikal','Ruk na yaar, hat raha hoon','Achha baba, jao','Kidhar hatun? Hawa mein?','Bol toh aaram se','Haan ja, ja','Road bhi hai, pata hai na?','Arre haan, aa jao','Ho ho, ja na bhau'],
+ room:['Haan haan, ja na','Jagah hai na, nikal','Ruk na yaar, hat raha hoon','Achha baba, jao','Kidhar hatun? Hawa mein?','Bol toh aaram se','Haan ja, ja','Chilla mat, sunai deta hai!','Pehle main jaunga!','Footpath kharid liya hai kya?','Sabr naam ki cheez hai ki nahi?','Road bhi hai, pata hai na?','Arre haan, aa jao','Ho ho, ja na bhau'],
+ vend:['Ud ke ja na!','Side chahiye? Pachaas rupaya!','Arre, ek minute ruk!','Le, poora raasta tera!'],
+ roomF:['Haan haan, jao na','Ruko, hat rahi hoon','Kidhar hatoon? Hawa mein?','Aaram se bolo na','Achha, niklo'],
+ bumpF:['Dekh ke chalo na bhaiya!','Arre, aankhen kahan hain?','Dhakka kyun de rahe ho?','Saree pe pair rakh diya!','Itni bhi kya jaldi hai?'],
+ brushF:['Arre dheere!','Thoda door se!','Jagah dikh rahi hai na!'],
+ passF:['Walk pe? Iss footpath pe?','Kal se main bhi aaungi!','Aage aur kharab hai, bata rahi hoon','Arre waah, roz aate ho?'],
+ fastF:['Dheere, gir jaoge!','Train chhoot rahi hai kya?'],
  ask:['Side please!','Bhai, side!','Side do zara!','Arre hato yaar!','Thoda jagah do!','Side side side!'],
  queue:['Line hai idhar!','Beech mein mat ghus!','Line mein aa na!','Sab khade hain, tu bhi reh','Main pehle se khada hoon'],
  stroll:['Hum bhi chal rahe hain na!','Overtake road se kar','Itni jaldi hai toh auto le','Baat kar rahe hain, dikhta nahi?'],
  bus:['Bus aa nahi rahi, main kya karun','Yahin utarti hai bus, samjhe?','Bench pe nahi, side se!','Bees minute se khada hoon yaar'],
  sheetbump:['Arre, maal pe pair!','Tamatar kuchal diye yaar!','Paise kaun dega iska?','Dukaan hai meri, dekh ke!','Udhar se ja na bhai!'],
  sheetcall:['Tamatar chaalis, chaalis, chaalis!','Le lo, taaza hai!','Dekhne ka paisa nahi!','Subah se boni nahi hui','Bhaav mat karna, fix hai'],
- sheetmove:['Haan ruk, kheench raha hoon','Itna hi hata sakta hoon','Haan haan, aa ja','Phir se? Achha, ja'],
+ sheetmove:['Haan ruk, kheench rahi hoon','Itna hi hata sakti hoon','Haan haan, aa ja','Phir se? Achha, ja'],
  stall:['Dukaan gira dega kya?','Garam chai hai, sambhal!','Lena hai ya bas takrana hai?','Tel garam hai, door!','Arre, customer khade hain!'],
  market:['Arre, bhaji pe mat chadh!','Line ke andar baitha hoon main','Udhar khaali hai na, udhar se!'],
  greet:['Aaj phir? Kal toh nahi aaya!','Pet andar gaya thoda','Roz bolta hai, roz chai peeta hai','Aa gaya hamara Milkha Singh'],
  parked:['Scratch mat daalna!','Do minute ke liye lagaya hai','Parking kidhar hai, tu bata','Gaadi hai bhai, deewar nahi'],
  auto:['Baithna hai toh bol!','Sheesha bacha ke!','Meter se chalunga, chal','Nahi jaana? Toh side se'],
  sofa:['Bhaari hai bhai, ruk na!','Side se, side se!','Ek haath laga de, phir ja','Arre, sofa hai, dikhta nahi?'],
- washwarn:['Paani hai, ruk!','Geela hai, side se ja','Ek second… phenk raha hoon'],
+ washwarn:['Paani hai, ruk!','Geela hai, side se ja','Ek second… phenk rahi hoon'],
  washhit:['Bola tha na, paani hai!','Arre, beech mein kyun aaya?','Garmi hai, thanda ho gaya na'],
  lane:['Jaldi nikal, jaldi!','Jao na, kya dekh rahe ho','Haan haan, tu ja pehle','Ruka hoon, chal nikal'],
  lanebump:['Gaadi mein ghusega kya?','Bonnet pe baith ja!','Arre, paint kharab mat kar'],
@@ -481,7 +499,7 @@ const TALK={
  groom:['Ghoda bhadak jaayega!','Dulhe ko side do!'],
  kerb:['Uff, itna ooncha!','Seedhi hai ki footpath?','Ghutna gaya!']
 };
-const talkBag={},chat=k=>{let b=talkBag[k];if(!b||!b.length){b=talkBag[k]=[...TALK[k]].sort(()=>Math.random()-.5)}return b.pop()};
+const talkBag={},chat=(k,t)=>{if(t&&t.lady)k=TALK[k+'F']?k+'F':t.folk&&(k==='baraat'||!/^(sheet|wash)/.test(k))?'bumpF':k;let b=talkBag[k];if(!b||!b.length){b=talkBag[k]=[...TALK[k]].sort(()=>Math.random()-.5)}return b.pop()};
 /* Every piece leaves a gap, can be jumped, can be shouted through, or can be passed on the road. */
 const PIECE={
  clear(){},   // simply an open stretch
@@ -489,15 +507,15 @@ const PIECE={
  slabs(z){for(const x of[-1.1,1])put(P.slabs(),x,z,.9,.62,'trip',{h:.35,line:'Ouch!'});},
  scooters(z){const left=Math.random()<.4;for(let i=0;i<4;i++){const s=P.scooter(pick(['#c3262b','#2f6ab5','#e9e4d6','#1f7f6a','#f0a51f']));s.rotation.y=(left?1:-1)*Math.PI/2+rnd(-.12,.12);put(s,left?-1.15:1.15,z-i*1.05,.9,.36,'solid',{h:1.05,veh:1,talk:'parked'})}},
  autos(z){for(let i=0;i<2;i++){const o=VEH.auto.f();o.rotation.y=Math.PI+rnd(-.15,.15);put(o,i?.95:-1.25,z-i*4.2,.68,1.35,'solid',{veh:1,talk:'auto'})}},
- chai(z){put(P.stall(),1.15,z,1.05,.7,'solid',{tall:1,vend:1,talk:'stall'});human(-.35,z-.3,1.2);const v=human(1.2,z-1.05,0,{person:false});
+ chai(z){put(P.stall(),1.15,z,1.05,.7,'solid',{tall:1,vend:1,talk:'stall'});human(-.35,z-.3,1.2);const v=human(1.2,z-1.05,0,{person:false,lady:false,vendor:1});
   pad(.95,z+1.55,STOP.chai,'Chai: pulse up',()=>{G.boost=7;note('Cutting chai! Pulse racing');for(const[i,f]of[392,523,659].entries())tone(f,.2,{type:'triangle',v:.2,at:i*.08})});},
- cart(z){put(P.cart(),1.1,z,.98,.62,'solid',{tall:1,vend:1,talk:'stall'});human(1.1,z-1,0,{person:false});human(-.2,z-.2,1.3);
+ cart(z){put(P.cart(),1.1,z,.98,.62,'solid',{tall:1,vend:1,talk:'stall'});human(1.1,z-1,0,{person:false,lady:false,vendor:1});human(-.2,z-.2,1.3);
   pad(1,z+1.55,STOP.vada,'Vada pav: +1 life, +40 kcal',()=>{if(G.hearts>=MAX_LIVES){say('Pet full hai yaar!',()=>V.set(G.x,2.5,G.z));return false}G.hearts++;eat(40,'Worth it.')});},
- coco(z){put(P.coco(),1.1,z,1,.62,'solid',{tall:1,vend:1,talk:'stall'});human(1.1,z-1,0,{person:false});pad(1.0,z+1.55,STOP.coco,'Coconut: +1 life',()=>{if(G.hearts>=MAX_LIVES){say('Bas, ho gaya!',()=>V.set(G.x,2.5,G.z));return false}G.hearts++;note('Nariyal pani! +1 life');burst(G.x,1.4,G.z,'#ff4f7b',18,3);tone(523,.3,{type:'triangle',v:.2,to:1046})});},
- sheet(z){const v=Math.random()*3|0;for(const x of[-1.1,1.1])put(P.sheet(v),x,z,.98,.6,'trip',{h:.3,vend:1,sheet:Math.sign(x),talk:'sheetbump'});const p=human(1.95,z-.95,-.5,{person:false,w:.2});p.o.scale.y=.72;say2(p,'sheetcall',16);},
+ coco(z){put(P.coco(),1.1,z,1,.62,'solid',{tall:1,vend:1,talk:'stall'});human(1.1,z-1,0,{person:false,lady:false,vendor:1});pad(1.0,z+1.55,STOP.coco,'Coconut: +1 life',()=>{if(G.hearts>=MAX_LIVES){say('Bas, ho gaya!',()=>V.set(G.x,2.5,G.z));return false}G.hearts++;note('Nariyal pani! +1 life');burst(G.x,1.4,G.z,'#ff4f7b',18,3);tone(523,.3,{type:'triangle',v:.2,to:1046})});},
+ sheet(z){const v=Math.random()*3|0;for(const x of[-1.1,1.1])put(P.sheet(v),x,z,.98,.6,'trip',{h:.3,vend:1,sheet:Math.sign(x),talk:'sheetbump'});const p=human(1.95,z-.95,-.5,{person:false,w:.2,lady:true});p.o.scale.y=.72;say2(p,'sheetcall',16);},
  dog(z){for(let i=0;i<(G.lv?3:2);i++)put(P.dog(pick(['#c58a4d','#e6cfa6','#5a4336'])),[-1.35,.1,1.4][i],z-rnd(.8),.45,.24,'trip',{h:.35,dog:true,line:'Bhow! Bhow!'});},
  cow(z){const q=pick([-1,1]);const c=P.cow();if(mx(q)<mx(0))c.rotation.y=Math.PI;put(c,q*.65,z,1.45,.42,'solid',{cow:true,line:'Moo.'});},
- uncles(z){for(const x of[-1.4,0,1.4])human(x,z,Math.PI,{vz:-1.7,wait:18,w:.42,talk:'stroll'});},
+ uncles(z){for(const x of[-1.4,0,1.4])human(x,z,Math.PI,{vz:-1.7,wait:18,w:.42,talk:'stroll',lady:false});},
  queue(z){for(let i=0;i<6;i++)human(1.9-i*.78,z+rnd(-.15,.15),-Math.PI/2,{w:.36,talk:'queue'});},
  bike(z,x=pick([-1,.2,1.2])){put(VEH.bike.f(),x,z,.34,.9,'bike',{vz:7,wait:30})},
  /* Street dogs trotting along the footpath, sniffing from side to side. A word moves them over */
@@ -524,18 +542,18 @@ const PIECE={
  twobikes(z){PIECE.bike(z,-1.15);PIECE.bike(z-8,1.15)},
  tree(z){put(P.tree(),-1.15,z,.92,.92,'solid',{tall:1,fixed:1});put(P.slabs(),1.1,z-3,.9,.6,'trip',{h:.35,line:'Ouch!'});},
  /* A shopkeeper washing the front step: wait a moment or go round */
- wash(z){for(const o of[1.6,-2.8]){const y=z+o,X=mx(1.75),dir=-Math.sign(mx(1)-mx(0));say2(human(1.97,y,-Math.PI/2,{person:false,w:.18}),'washwarn',15);const m=new THREE.Mesh(decalGeo,new THREE.MeshBasicMaterial({color:'#4f86c6',transparent:true,opacity:.2}));m.scale.set(1.2,1,.55);const off=rnd(2.8);
+ wash(z){for(const o of[1.6,-2.8]){const y=z+o,X=mx(1.75),dir=-Math.sign(mx(1)-mx(0));say2(human(1.97,y,-Math.PI/2,{person:false,w:.18,lady:true}),'washwarn',15);const m=new THREE.Mesh(decalGeo,new THREE.MeshBasicMaterial({color:'#4f86c6',transparent:true,opacity:.2}));m.scale.set(1.2,1,.55);const off=rnd(2.8);
    put(m,.6,y,1.05,.42,'zone',{upd(t){const c=(G.t+off)%2.8;if(c<1.3){m.material.opacity=.15+c*.3;t.hot=false;t.shot=0}else if(c<1.65){m.material.opacity=.85;t.hot=true;if(!t.shot){t.shot=1;if(Math.abs(t.z-G.z)<22){hiss(.3,.4,1400);burst(X,.9,y,['#9cc4f5','#e4f0ff'],18,1,dir*3)}}}else{m.material.opacity=.35;t.hot=false}},
     hit(t){if(!t.hot||t.done)return;t.done=1;G.stun=.4;cool(.1);burst(G.x,.6,G.z,'#9cc4f5',14,2);say(chat('washhit'),()=>V.set(X,2.3,y));hiss(.2,.5,900)}})}},
  /* The shelter stands in the middle of the footpath, with room either side */
- busstop(z){put(P.busstop(),.15,z,.42,2.1,'solid',{tall:1,line:'Bus stop'});for(const[x,q]of[[-.85,1.3],[-.8,-.6],[-1.0,-1.9]])human(x,z+q,-1.4,{w:.24,talk:'bus'});},
+ busstop(z){put(P.busstop(),.15,z,.42,2.1,'solid',{tall:1,line:'Bus stop'});for(const[x,q]of[[-.85,1.3],[-.8,-.6],[-1.0,-1.9]])human(x,z+q,-1.4,{w:.24,talk:'bus',lady:false});},
  /* Transformer, junction box and a pole: the city's own furniture */
  utility(z){const q=pick([-1,1]);put(P.transformer(),q*1.25,z,.62,.86,'solid',{line:'Transformer'});put(P.cabinet(),q*-.2,z-3.6,.38,.24,'solid',{line:'Junction box'});const b=new Build();b.cyl(.08,.1,6.5,0,3.25,0,'#7d8b8a');b.box(.3,.4,.2,0,2.2,.1,'#5b6b68');put(b.done(),q*-1.4,z-3.7,.12,.12,'solid',{line:'Pole',h:9});},
  /* Sharing that works: vendors along the kerb, a clear walking lane beside them */
- market(z){for(let i=0;i<3;i++){const y=z+3-i*3,o=P.sheet(i);o.scale.set(.52,1,.95);put(o,-1.72,y,.46,.56,'trip',{h:.3,vend:1,ok:1,talk:'market'});const p=human(-1.95,y-1.1,Math.PI/2,{person:false,w:.18,d:.18});p.o.scale.y=.72;if(i===0)say2(p,'greet',18)}
+ market(z){for(let i=0;i<3;i++){const y=z+3-i*3,o=P.sheet(i);o.scale.set(.52,1,.95);put(o,-1.72,y,.46,.56,'trip',{h:.3,vend:1,ok:1,talk:'market'});const p=human(-1.95,y-1.1,Math.PI/2,{person:false,w:.18,d:.18,lady:false,vendor:1});p.o.scale.y=.72;if(i===0)say2(p,'greet',18)}
   const b=new Build();for(let k=0;k<9;k++)b.box(.09,.012,.7,0,.012,4-k,'#fff');put(b.done(false),-1.1,z,0,0,'deco');const u=new Build();u.cyl(.03,.03,2.5,0,1.25,0,'#555');for(let i=0;i<8;i++)u.add(new THREE.ConeGeometry(1.05,.4,8,1,false,i*Math.PI/4,Math.PI/4),0,2.6,0,i%2?'#fff6e0':'#1f7f6a');put(u.done(),-1.95,z,.06,.06,'solid',{h:9,tall:1});
   put(P.matka(),1.75,z-1.2,.36,.27,'solid',{line:'Paani pi lo!'});pad(.9,z-.2,0,'Paani: free',()=>{G.hr=Math.min(1,G.hr+.14);say('Paani! Thank you kaka',()=>V.set(G.x,2.5,G.z),'good');tone(700,.2,{type:'triangle',v:.15,to:1000})});},
- cricket(z){for(const[x,a]of[[1.8,-Math.PI/2],[-1.8,Math.PI/2]])human(x,z,a,{person:false,w:.18}).o.scale.setScalar(.72);const b=new Build();for(const q of[-.1,0,.1])b.box(.04,.7,.04,q,.35,0,'#f3e4c0');put(b.done(),2.12,z,0,0,'deco');
+ cricket(z){for(const[x,a]of[[1.8,-Math.PI/2],[-1.8,Math.PI/2]])human(x,z,a,{person:false,w:.18,lady:false}).o.scale.setScalar(.72);const b=new Build();for(const q of[-.1,0,.1])b.box(.04,.7,.04,q,.35,0,'#f3e4c0');put(b.done(),2.12,z,0,0,'deco');
   const A=mx(-1.45),B=mx(1.45),ball=new THREE.Mesh(new THREE.SphereGeometry(.15,10,8),new THREE.MeshBasicMaterial({color:'#d8ff3e'})),off=rnd(2);put(ball,0,z,.18,.22,'zone',{ball:1,upd(t){if(t.done)return;const p=(G.t*.72+off)%2,f=p<1?p:2-p;t.x=lerp(A,B,f);ball.position.y=.4+Math.abs(Math.sin(f*Math.PI*2))*.95},
    hit(t){if(t.done)return;t.done=1;ball.visible=false;if(G.air){praise('Howzat! Catch!');slowmo(.35);burst(G.x,1.8,G.z,['#d8ff3e','#fff'],22,4);for(const[i,f]of[523,659,784].entries())tone(f,.15,{type:'triangle',v:.2,at:i*.07})}else{G.stun=.7;cool(.16);say(chat('cricket'),()=>V.set(B,2,z));hiss(.12,.6,1500)}}})},
  sofa(z){const g=P.sofa(),a=person(2),b=person(5),C=mx(-.3);a.position.x=-1.12;b.position.x=1.12;a.rotation.y=Math.PI/2;b.rotation.y=-Math.PI/2;g.add(a,b);const off=rnd(6);
@@ -551,7 +569,7 @@ const PIECE={
  lane(z){const k=pick(['auto','car','bike']),o=VEH[k].f(),X=x=>mx(x);o.rotation.y=other?Math.PI/2:-Math.PI/2;put(o,7,z-.6,VEH[k].l,VEH[k].w,'solid',{talk:'lanebump',upd(t,dt){const near=G.z-t.z<20&&G.z>t.z-1&&sideOf(G.x)===t.side,stop=2.4+VEH[k].l,l=loc(t.x);if(l>stop)t.x=X(Math.max(stop,l-dt*2.2));if(near&&!t.said){t.said=1;say(chat('lane'),()=>V.set(t.x,2.3,t.z),'',1.6)}}})},
  /* Finales */
  rush(z){let gap=1;for(let i=0;i<7;i++){gap=clamp(gap+pick([-1,1]),0,3);for(let k=0;k<4;k++)if(k!==gap)human(-1.7+k*1.12,z-i*4.6,0,{vz:2,wait:48,homeX:undefined,w:.24});}},
- baraat(z){for(let i=0;i<5;i++)for(const q of[-1,1]){const p=human(q*1.15,z-i*2.8,0,{person:false,vz:.6,wait:34,talk:'baraat',w:.25}),C=mx(q*1.15);p.upd0=1;p.upd=t=>{t.x=C+Math.sin(G.t*2.1+i*.9)*.65;if(Math.abs(t.z-G.z)<1.6&&Math.abs(t.x-G.x)<2.4)G.dance=.25;const c=t.o.children;t.o.rotation.y=Math.sin(G.t*4+i)*.7;t.o.position.y=.18+Math.abs(Math.sin(G.t*8+i))*.16;c[3].rotation.x=Math.PI-.4+Math.sin(G.t*9+i)*.4;c[4].rotation.x=Math.PI-.4-Math.sin(G.t*9+i)*.4}}
+ baraat(z){for(let i=0;i<5;i++)for(const q of[-1,1]){const p=human(q*1.15,z-i*2.8,0,{person:false,vz:.6,wait:34,talk:'baraat',w:.25,lady:q>0&&i%2===1}),C=mx(q*1.15);p.upd0=1;p.upd=t=>{t.x=C+Math.sin(G.t*2.1+i*.9)*.65;if(Math.abs(t.z-G.z)<1.6&&Math.abs(t.x-G.x)<2.4)G.dance=.25;const c=t.o.children;t.o.rotation.y=Math.sin(G.t*4+i)*.7;t.o.position.y=.18+Math.abs(Math.sin(G.t*8+i))*.16;c[3].rotation.x=Math.PI-.4+Math.sin(G.t*9+i)*.4;c[4].rotation.x=Math.PI-.4-Math.sin(G.t*9+i)*.4}}
   const h=P.horse(),d=person(4,{});d.position.set(0,.75,-.05);d.children[3].rotation.x=-.6;d.children[4].rotation.x=-.6;h.add(d);put(h,.95,z-15.5,.45,1.1,'solid',{vz:.6,wait:50,talk:'groom',fixed:1});
   for(let i=0;i<3;i++)for(const x of[-2.05,2.45]){const b=new Build();b.cyl(.04,.04,2.6,0,1.3,0,'#d9a520');b.cyl(.5,.12,.35,0,2.7,0,'#e0259a');b.sph(.2,0,2.55,0,'#fff0b0',8,1);put(b.done(),x,z-i*6,0,0,'deco')}
   }
@@ -581,7 +599,7 @@ function special(g,q){const mid=(g.z0+g.z1)/2,len=g.z0-g.z1;
  // narrow strips: transformer or rail, and somebody coming the other way
  if(g.type==='narrow'){if(Math.random()<.6)put(P.transformer(),1.42,mid-2,.62,.86,'solid',{line:'Transformer'});else{const r=P.rail();put(r,g.edge+.05,mid-1,.05,3,'solid',{h:9,line:'Railing'});put(P.cabinet(),1.6,mid,.38,.24,'solid',{line:'Junction box'})}}
  else put(P.cabinet(),1.75,mid-1,.36,.24,'solid',{line:'Junction box'});
- const p=human(g.type==='slim'?1.1:.4,g.z1+1.5,0,{vz:.9,wait:20,homeX:undefined,w:.22,talk:'narrow'});p.upd=t=>{if(!t.said&&G.z-t.z<7&&G.z>t.z&&sideOf(G.x)===t.side){t.said=1;t.aside=4;t.to=mx2(q,g.edge-.6);say(chat('narrow'),()=>V.set(t.x,2.4,t.z),'',1.6)}};
+ const p=human(g.type==='slim'?1.1:.4,g.z1+1.5,0,{vz:.9,wait:20,homeX:undefined,w:.22,talk:'narrow',lady:false});p.upd=t=>{if(!t.said&&G.z-t.z<7&&G.z>t.z&&sideOf(G.x)===t.side){t.said=1;t.aside=4;t.to=mx2(q,g.edge-.6);say(chat('narrow'),()=>V.set(t.x,2.4,t.z),'',1.6)}};
  }
 const mx2=(q,x)=>q?CX-x:x;
 function load(lv){const L=ROUTES[lv];G.lv=lv;G.t=0;world.traverse(o=>{if(o.geometry&&!o.geometry.userData.shared)o.geometry.dispose()});world.clear();segMap=[[],[]];EDGE=[[],[]];BLDG=[[],[]];fit=-2.25;xing=[];rails=[];signals=[];things=[];cars=[];events=[];flying=[];pack.length=0;
@@ -631,7 +649,7 @@ function load(lv){const L=ROUTES[lv];G.lv=lv;G.t=0;world.traverse(o=>{if(o.geome
 
 /* ───────── Speech labels ───────── */
 const says=[],cam={x:0,z:0};
-function say(text,pos,cls='',life=1.3){if(says.length>6){says.shift().el.remove()}const el=document.createElement('div');el.className='say '+cls;el.textContent=text;$('hud').append(el);says.push({el,pos,life})}
+function say(text,pos,cls='',life=1.3){if(says.length>6){says.shift().el.remove()}const el=document.createElement('div');el.className='say '+cls;el.textContent=text;$('hud').append(el);const d=speak(text,pos);says.push({el,pos,life:Math.max(life,d+.35)});return d}
 let noteT=0;function note(t,s=1.6){$('note').textContent=t;$('note').classList.add('on');noteT=s}
 
 /* ───────── Input ───────── */
@@ -678,11 +696,16 @@ function fixPath(q){note('Ward team at work: path fixed!',2.4);[392,523,659,784]
   else if(t.person&&!t.vz){t.to=t.homeX=f(loc(t.x)>0?1.95:edgeAt(q,t.z)+.28);t.slide=1}}
  const b=new Build();for(let k=0;k<30;k++)for(const x of[edgeAt(q,z0-2-k*2)+1.05,1.05])if(onPath(f(x),z0-2-k*2))b.box(.09,.012,1.2,f(x),ground(f(x),z0-2-k*2)+.02,z0-2-k*2,'#fff');const g=b.done(false);world.add(g);chunks.push([g,z0-32,31]);return n}
 function freeX(z){const q=sideOf(G.x);const e=edgeAt(q,z);if(segAt(q,z).none)return mx2(q,-1.75);for(const x of[-1.3,-.4,.5,1.4]){if(x<e+.35)continue;const X=q?CX-x:x;if(!things.some(t=>!t.gone&&(t.kind==='solid'||t.kind==='hole')&&Math.abs(t.z-z)<t.d+.6&&Math.abs(t.x-X)<t.w+.35))return X}return mx2(q,Math.max(-1.3,e+.5))}
-function shout(){if(G.shout>0||G.fall>0)return;G.shout=SHOUT_WAIT;if(G.chase>0){G.gap=Math.min(11,G.gap+3.2);say('Hatt! Hatt!',()=>V.set(G.x,2.5,G.z),'good',1);tone(260,.25,{type:'sawtooth',v:.16,to:150});return}say(chat('ask'),()=>V.set(G.x,2.5,G.z),'good',1);
- for(const t of things)if(t.sheet&&!t.gone&&!t.tucked&&t.side===sideOf(G.x)&&t.z<G.z&&t.z>G.z-11){t.tucked=1;t.to=t.x+Math.sign(t.x-mx2(t.side,0))*.72;t.slide=1;if(t.sheet>0)say(chat('sheetmove'),()=>V.set(t.x,2,t.z),'',1.4)}
+/* When he asks for room, whoever is near answers once he has finished, one after the other */
+let replies=[];
+function answer(t,kind,wait){const last=replies.length?replies[replies.length-1].at+1.5:0;if(replies.length<3)replies.push({t,kind,at:Math.max(G.t+Math.max(.45,wait||0)+.08,last)})}
+function answers(){while(replies.length&&replies[0].at<=G.t){const{t,kind}=replies.shift();if(!t.gone&&Math.abs(t.z-G.z)<16){const d=say(chat(kind,t),()=>V.set(t.x,2.3,t.z),'',2);if(replies.length)replies[0].at=Math.max(replies[0].at,G.t+(d||.8)+.12)}}}
+function shout(){if(G.shout>0||G.fall>0)return;G.shout=SHOUT_WAIT;if(G.chase>0){G.gap=Math.min(11,G.gap+3.2);say('Hatt! Hatt!',()=>V.set(G.x,2.5,G.z),'good',1);tone(260,.25,{type:'sawtooth',v:.16,to:150});return}const askT=say(chat('ask'),()=>V.set(G.x,2.5,G.z),'good',1.1);
+ for(const t of things)if(t.sheet&&!t.gone&&!t.tucked&&t.side===sideOf(G.x)&&t.z<G.z&&t.z>G.z-11){t.tucked=1;t.to=t.x+Math.sign(t.x-mx2(t.side,0))*.72;t.slide=1;if(t.sheet>0)answer(t,'sheetmove',askT)}
 tone(330,.12,{type:'sawtooth',v:.12,to:420});tone(300,.22,{type:'sawtooth',v:.12,to:230,at:.13});
  const q=sideOf(G.x),f=x=>q?CX-x:x,hits=things.filter(t=>t.person&&!t.gone&&t.side===q&&t.z<G.z+1&&t.z>G.z-11);for(const t of hits){t.aside=t.vz>0?1.6:4;const A=f(2.05),B=f(Math.max(-1.75,edgeAt(q,t.z)+.35)),hit=x=>things.some(u=>u!==t&&!u.gone&&!u.folk&&u.kind==='solid'&&Math.abs(u.z-t.z)<u.d+t.d&&Math.abs(u.x-x)<u.w+.2);const first=loc(t.x)>=loc(G.x)-.15?[A,B]:[B,A];t.to=!hit(first[0])?first[0]:!hit(first[1])?first[1]:t.x}
- if(hits.length){G.hr=Math.min(1,G.hr+.03);say(chat('room'),()=>V.set(hits[0].x,2.3,hits[0].z),'',1.2)}
+ if(hits.length){G.hr=Math.min(1,G.hr+.03);hits.sort((a,b)=>b.z-a.z);hits.slice(0,2).forEach(t=>answer(t,'room',askT))}
+ else{const v=things.find(t=>t.vendor&&!t.gone&&t.side===q&&t.z<G.z+2&&t.z>G.z-11);if(v)answer(v,'vend',askT)}
  for(const t of things)if(t.shy&&!t.gone&&t.side===q&&t.z<G.z+1&&t.z>G.z-11)t.scare=1.6;
  const c=things.find(t=>t.cow&&t.side===q&&t.z<G.z&&t.z>G.z-9);if(c&&!hits.length)say('Moo.',()=>V.set(c.x,2.3,c.z))}
 function hurt(msg,road){if(G.inv>0)return;cool(.35);G.flash=-1;burst(G.x,1.2,G.z,['#ff5a5a','#fff'],22,4);G.shake=1;const back=()=>{if(road){G.x=freeX(G.z);G.y=ground(G.x,G.z);G.air=false;G.vy=0;G.lateral=0}};
@@ -717,12 +740,12 @@ function step(dt){const L=ROUTES[G.lv];G.t+=dt;G.time+=dt;for(const k of['stun',
   if(t.o){t.o.position.x=t.x;t.o.position.z=t.z;if((t.kind==='bike'||t.person)&&t.vz)t.o.position.y=ground(t.x,t.z)}
   if(G.fall>0)continue;
   if((t.kind==='trip'||t.kind==='hole'&&t.d<1)&&!t.done){if(G.air&&Math.abs(G.x-t.x)<t.w+.2&&Math.abs(dz)<.3)t.over=1;if(t.over&&dz>t.d+.2){t.done=1;praise(pick(['Clean jump','Kya baat hai','Waah']))}}
-  if(t.folk&&!t.passed&&dz>-.2&&dz<1.2){t.passed=1;const gap=Math.abs(G.x-t.x)-t.w-R;if(t.side===q&&!t.bumped&&!(t.aside>0)&&G.t>G.chatT&&G.stun<=0&&gap<1.7){const k=gap<.22?'brush':G.hr>.72&&Math.random()<.6?'fast':'pass';if(gap<.22||Math.random()<.42){G.chatT=G.t+4;say(chat(k),()=>V.set(t.x,2.4,Math.min(t.z,G.z-1.5)),'',1.7)}}}
+  if(t.folk&&!t.passed&&dz>-.2&&dz<1.2){t.passed=1;const gap=Math.abs(G.x-t.x)-t.w-R;if(t.side===q&&!t.bumped&&!(t.aside>0)&&G.t>G.chatT&&G.stun<=0&&gap<1.7){const k=gap<.22?'brush':G.hr>.72&&Math.random()<.6?'fast':'pass';if(gap<.22||Math.random()<.42){G.chatT=G.t+4;say(chat(k,t),()=>V.set(t.x,2.4,Math.min(t.z,G.z-1.5)),'',1.7)}}}
   const px=t.w+R-Math.abs(G.x-t.x),pz=t.d+R-Math.abs(G.z-t.z);if(px<=0||pz<=0)continue;
   if(t.kind==='zone'){t.hit?.(t,dt);continue}
   if(t.kind==='solid'){if(t.aside>0||G.slip>0&&(t.d<=1||G.slip>.6&&t.h<9))continue;if(px<pz)G.x+=Math.sign(G.x-t.x||1)*px;else{const s=Math.sign(G.z-t.z||1);G.z+=s*pz;if(s>0){blocked=true;if(t.detour)G.hold='Detour'}}
-   if(!t.bumped&&blocked){t.bumped=1;if(!t.detour)cool(.06);tone(170,.1,{type:'triangle',v:.2,to:90});say(t.talk?chat(t.talk):t.line||'Oof!',()=>V.set(t.x,2.4,t.z))}}
-  else if(t.kind==='trip'){if(G.y-t.fl<t.h&&!t.done&&px>.12&&pz>.12){t.done=1;G.stun=t.animal?.6:.95;G.shake=.4;cool(.16);burst(G.x,.4,G.z,'#cdb891',10,2.4);t.animal?t.cry():t.dog?bark():hiss(.25,.6,1300);say(t.talk?chat(t.talk):t.line||'Oops!',()=>V.set(t.x,1.5,t.z));if(t.dog)t.o.scale.y=1.5}}
+   if(!t.bumped&&blocked){t.bumped=1;if(!t.detour)cool(.06);tone(170,.1,{type:'triangle',v:.2,to:90});say(t.talk?chat(t.talk,t):t.line||'Oof!',()=>V.set(t.x,2.4,t.z))}}
+  else if(t.kind==='trip'){if(G.y-t.fl<t.h&&!t.done&&px>.12&&pz>.12){t.done=1;G.stun=t.animal?.6:.95;G.shake=.4;cool(.16);burst(G.x,.4,G.z,'#cdb891',10,2.4);t.animal?t.cry():t.dog?bark():hiss(.25,.6,1300);say(t.talk?chat(t.talk,t):t.line||'Oops!',()=>V.set(t.x,1.5,t.z));if(t.dog)t.o.scale.y=1.5}}
   else if(t.kind==='hole'){if(!G.air&&px>.38&&pz>.38&&G.inv<=0&&onPath(G.x,G.z)){const deep=t.d>1;G.fall=.7;G.holeZ=t.z-t.d-(deep?1.8:.9);if(deep)G.x=t.x<MID?CX+2.9:-2.9;tone(500,.6,{v:.2,to:80});hurt(deep?'Into the pit!':'Open manhole!')}}
   else if(t.kind==='bike'&&G.y<1&&t.spd!==0){if(t.soft){if(!t.done){t.done=1;softHit(t)}}else if(G.inv<=0){hurt('Hit by a bike, on the footpath!');say(chat('moto'),()=>V.set(t.x,2.4,t.z),'horn',1.6)}}
   if(G.mode!=='play')return}
@@ -812,7 +835,7 @@ function card(o){$('card').hidden=false;$('hud').hidden=true;$('head').textConte
  if(o.acts){$('acts').replaceChildren(...o.acts.map(([t,f])=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;return b}));$('acts').firstChild.focus()}}
 function menu(){load(0);G.mode='menu';old.h=-1;card({menu:1,head:'Footpath',deva:'पैदल चलने वालों के लिए',text:'The doctor said walk and burn calories. The city left little place to walk. Burn your calorie goal and reach the destination in the least time. A free, straight pace burns up to 3× faster.'});
  $('routes').replaceChildren(...ROUTES.map((r,i)=>{const b=document.createElement('button');b.innerHTML=`<span>${r.name}<small>${r.dist} m to ${r.to==='home'?'home':'the '+r.to}, burn ${r.goal} kcal</small></span><b>${best[i]?'Best '+clock(best[i]):'Play'}</b>`;b.onclick=()=>begin(i);return b}))}
-function begin(i){wake();load(i);Object.assign(G,{mode:'play',tip:0,tipJ:0,warn:0,});old.h=-1;$('card').hidden=true;$('hud').hidden=false;$('pads').hidden=!touch;document.activeElement?.blur();acc=0;hud();note('Burn '+ROUTES[i].goal+' kcal on the way',2.2)}
+function begin(i){wake();decode();replies=[];load(i);Object.assign(G,{mode:'play',tip:0,tipJ:0,warn:0,});old.h=-1;$('card').hidden=true;$('hud').hidden=false;$('pads').hidden=!touch;document.activeElement?.blur();acc=0;hud();note('Burn '+ROUTES[i].goal+' kcal on the way',2.2)}
 function pause(){G.mode='pause';card({head:'Paused',deva:'ज़रा रुकिए',text:'The traffic is waiting for you. Politely, for once.',acts:[['Resume',resume],['Restart',()=>begin(G.lv)],['All walks',menu]]})}
 function resume(){G.mode='play';$('card').hidden=true;$('hud').hidden=false;document.activeElement?.blur()}
 function finish(won,why){G.mode='end';const L=ROUTES[G.lv],k=Math.floor(G.kcal),sec=Math.floor(G.time),pc=Math.round(G.real/G.t*100),dist=Math.round(-G.z);G.won=won;
@@ -827,7 +850,7 @@ function finish(won,why){G.mode='end';const L=ROUTES[G.lv],k=Math.floor(G.kcal),
 
 /* ───────── Start ───────── */
 let acc=0,prev=performance.now();
-function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-prev)/1000);prev=now;if(G.mode==='play'){G.slow=Math.max(0,G.slow-dt);acc+=dt*(G.slow>0?.4:1);while(acc>=1/60&&G.mode==='play'){step(1/60);acc-=1/60}music()}ambience();frame(dt,now/1000)}
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-prev)/1000);prev=now;if(G.mode==='play'){G.slow=Math.max(0,G.slow-dt);acc+=dt*(G.slow>0?.4:1);while(acc>=1/60&&G.mode==='play'){step(1/60);acc-=1/60}music()}ambience();if(G.mode==='play')answers();frame(dt,now/1000)}
 const fonts=Promise.all([document.fonts.load('400 40px Modak','अFootpath'),document.fonts.load('800 24px "Baloo 2"','अA')]).catch(()=>{});
 Promise.race([fonts,new Promise(r=>setTimeout(r,2500))]).then(()=>{paintSigns();menu();requestAnimationFrame(loop);fonts.then(paintSigns)});
 window.footpath={renderer,G,step,begin,keys,jump,shout,get things(){return things},get cars(){return cars},get levels(){return levels},LANES,loc,ground,onPath,offRoad,segAt,edgeAt,wallAt,get kerb(){return EDGE},inWalk,get xing(){return xing},get rails(){return rails},TALK,chat,ROUTES};
