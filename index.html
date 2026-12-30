@@ -122,13 +122,13 @@ const STOP={chai:1,vada:1.2,coco:2}, BLOCK=80, GAP=12;   // a crossing point eve
 const ROUTES=[
  {name:'Morning walk',to:'station',sign:16,dist:560,goal:180,par:[90,110],gap:[2.0,3.3],finale:'rush',tight:0,
   sky:['#7fc4e8','#ffe9c4'],fog:'#f5dfbd',sun:'#ffe0ac',sunI:3.1,hemi:1.5,tint:1,
-  mix:['busstop','uncles','scooters','market','chai','sheet','utility','sofa','autos','mithai','tree','slabs','cricket','cart'],open:['clear','market','hole','dog','bike','coco','cat','cycle','dogwalk']},
+  mix:['busstop','uncles','scooters','market','chai','sheet','utility','sofa','autos','tree','slabs','cricket','cart'],open:['clear','market','hole','dog','bike','coco','cat','cycle','dogwalk']},
  {name:'Bazaar walk',to:'cinema',sign:17,dist:640,goal:205,par:[104,125],gap:[1.7,2.9],finale:'baraat',tight:.12,
   sky:['#4aa9dc','#dff0ea'],fog:'#d5e6dc',sun:'#fff3d8',sunI:3.5,hemi:1.7,tint:1,
-  mix:['sheet','market','queue','sofa','uncles','mithai','cart','wash','cow','chai','busstop','scaffold','autos','utility','cricket','scooters'],open:['clear','market','bike','slabs','mithai','cowwalk','coco','cat','cycle','overtake']},
+  mix:['sheet','market','queue','sofa','uncles','cart','wash','cow','chai','busstop','scaffold','autos','utility','cricket','scooters'],open:['clear','market','bike','slabs','cowwalk','coco','cat','cycle','overtake']},
  {name:'Monsoon night walk',to:'home',sign:18,dist:720,goal:235,par:[118,145],gap:[1.6,2.7],finale:'dogs',tight:.2,rain:true,
   sky:['#262f52','#8b5a72'],fog:'#54476a',sun:'#a9b4ff',sunI:1.2,hemi:1.8,tint:1.25,
-  mix:['splash','hole','busstop','queue','utility','scaffold','scooters','cow','uncles','mithai','autos','cart','chai','sofa','market'],open:['bike','hole','clear','market','twobikes','dogrun','splash','coco','cat','overtake','cowwalk']}
+  mix:['splash','hole','busstop','queue','utility','scaffold','scooters','cow','uncles','autos','cart','chai','sofa','market'],open:['bike','hole','clear','market','twobikes','dogrun','splash','coco','cat','overtake','cowwalk']}
 ];
 
 const $=i=>document.getElementById(i), rnd=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a), pick=a=>a[Math.random()*a.length|0];
@@ -453,7 +453,6 @@ const TALK={
  moto:['Marna hai kya?','Horn de raha hoon na!','Do minute ka shortcut hai yaar'],
  road:['Marna hai kya?!','Baap ka road hai kya?','Footpath pe chal na!','Dekh ke, heropanti mat kar!'],
  near:['Baal baal bache!','Bach gaya re!','Uff, itna paas se!'],
- aunty:['Ek laddoo kha le, kuch nahi hota','Itna dubla ho gaya hai!','Diet-viet chhod, le kha','Meri beti ki shaadi hai, na mat bol'],
  cricket:['Uncle, ball do na!','Wicket ke beech mein kyun?','Arre yaar, dead ball!','Uncle, side se jao na'],
  baraat:['Naach ya nikal!','Aa ja, sharma mat!','Dhakka nahi, thumka maar!','Khaana andar hai, line lagi hai'],
  groom:['Ghoda bhadak jaayega!','Dulhe ko side do!'],
@@ -522,8 +521,6 @@ const PIECE={
  splash(z){if(other)return PIECE.hole(z);const g=new THREE.Group();for(const[x,sx,sz]of[[-1.3,1.25,2],[-.1,.7,1.2]]){const m=new THREE.Mesh(decalGeo,new THREE.MeshBasicMaterial({color:'#5f8fd0',transparent:true,opacity:.6}));m.scale.set(sx,1,sz);m.position.x=x;g.add(m)}g.children[0].position.y=-.16;
   put(g,-1.55,z,.75,2,'zone',{upd(t,dt){const d=G.z-t.z;if(!t.sent&&d<44&&d>0){t.sent=1;spawn(pick(['bus','truck']),0,t.z-d/6.5*11+2)}t.on=(t.on||0)-dt;for(const c of cars)if(c.lane===0&&!c.wet&&Math.abs(c.z-t.z)<1.5){c.wet=1;t.on=.4;if(Math.abs(d)<25)hiss(.5,.7,1200);burst(-2.6,.3,t.z,['#9cc4f5','#dbe9ff'],34,3.4,2.4)}},
    hit(t){if(t.on>0&&!t.done){t.done=1;G.stun=.6;cool(.16);say('Chhapaak!',()=>V.set(G.x,2.5,G.z))}}});},
- /* Temptation: every laddoo puts calories back */
- mithai(z){say2(human(1.9,z+4,-.7,{person:false,w:.2}),'aunty',20);const a=rnd(6);for(let i=0;i<7;i++){const x=Math.sin(a+i*.9)*1.5,X=mx(x),q=z+2.5-i*1.15,m=new THREE.Mesh(new THREE.IcosahedronGeometry(.27,1),new THREE.MeshStandardMaterial({color:'#ff9a1f',emissive:'#a84a00',emissiveIntensity:.6,flatShading:true}));m.position.y=.32;const g=new THREE.Group();g.add(m);put(g,x,q,.24,.24,'zone',{hit(t){if(G.y-t.fl>.5)return;t.gone=1;world.remove(g);eat(10,'Laddoo!')}})}},
  /* Stand still here for a moment and the ward team repairs the stretch ahead */
  report(z){const b=new Build();b.box(.5,.75,.4,0,1.15,0,'#0b8f8a');b.box(.34,.24,.02,0,1.25,.21,'#fff8e6');b.cyl(.06,.06,.8,0,.4,0,'#555');const g=b.done();g.add(signGeo([[26,1.5,.38,0,1.85,.05,0]]));put(g,1.75,z-.6,.3,.25,'solid',{h:9,tall:1});const q=other?1:0,X=mx(1.1),h=new THREE.Group(),ring=new THREE.Mesh(padGeo,padMat);h.add(ring);const t=tag('Report it: hold '+(touch?'down':'↓'));t.position.y=2.75;h.add(t);
   put(h,1.1,z+.9,.55,.9,'zone',{shop:1,tall:1,p:0,report:1,hit(t,dt){if(t.done||G.air)return;if(G.sp<.9||G.slowing){t.p+=1/60;G.hold='Reporting';ring.scale.setScalar(1-.6*t.p/1.2);if(t.p>=1.2){t.done=1;t.gone=1;flying.push({o:h,t:0,x:X,quiet:1});fixPath(q)}}}})},
@@ -536,7 +533,7 @@ const PIECE={
   for(let i=0;i<3;i++)for(const x of[-2.05,2.45]){const b=new Build();b.cyl(.04,.04,2.6,0,1.3,0,'#d9a520');b.cyl(.5,.12,.35,0,2.7,0,'#e0259a');b.sph(.2,0,2.55,0,'#fff0b0',8,1);put(b.done(),x,z-i*6,0,0,'deco')}
   }
 };
-const ROOM={dogwalk:6,dogrun:5,cat:3,cowwalk:8,cycle:2,overtake:9,busstop:6,utility:6,market:9,wash:5,uncles:6,tree:4,scooters:4,scaffold:8,mithai:8,splash:3,autos:7,clear:5,cart:3,chai:3,coco:3,report:3},LEAD={cycle:5,dogrun:3,bike:11,twobikes:10};
+const ROOM={dogwalk:6,dogrun:5,cat:3,cowwalk:8,cycle:2,overtake:9,busstop:6,utility:6,market:9,wash:5,uncles:6,tree:4,scooters:4,scaffold:8,splash:3,autos:7,clear:5,cart:3,chai:3,coco:3,report:3},LEAD={cycle:5,dogrun:3,bike:11,twobikes:10};
 const NEED={cowwalk:3.2,dogrun:3.2,overtake:3.2,cow:4,busstop:4.1,utility:3.9,market:3.9,scaffold:4.2,wash:3.7,autos:3.6,chai:3.5,cart:3.5,coco:3.5};   // metres of width a piece needs to leave a fair gap
 const narrowest=(q,a,b)=>{let e=-9;for(let m=Math.max(0,Math.floor(-a));m<=Math.ceil(-b);m++)e=Math.max(e,EDGE[q][m]??-2.25);return e};
 const STEP=[15,7.5,3.6],LEVEL=['open','busy','packed'];   // metres of free footpath between pieces, by crowding
