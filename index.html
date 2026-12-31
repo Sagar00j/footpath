@@ -356,8 +356,16 @@ function bike(c,sh){const b=new Build();wheel(b,.31,.11,0,.31,.65);wheel(b,.31,.
 
 /* ───────── Sound, all synthesised ───────── */
 let ac,master,muted=false,nextBeat=0,beat=0;
-function wake(){if(!ac){try{ac=new(window.AudioContext||webkitAudioContext)()}catch{return}master=ac.createGain();master.gain.value=muted?0:.5;master.connect(ac.destination);
-  const n=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),d=n.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){l=l*.98+(Math.random()*2-1)*.02;d[i]=l*6}noiseBuf=n;street(n)}ac.resume?.()}
+/* Phones: an iPhone treats web sound as a ringtone, so the silent switch kills it, and calls or app switches pause it.
+   Ask for media playback, keep a silent track playing on older iPhones, and wake the sound again on every touch */
+const LOUD=touch?1.15:.5,IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;let quiet=null;
+function hush(){if(!IOS||navigator.audioSession)return;if(!quiet){const n=8000,u=new Uint8Array(44+n),v=new DataView(u.buffer),w=(o,t)=>{for(let i=0;i<t.length;i++)u[o+i]=t.charCodeAt(i)};w(0,'RIFF');v.setUint32(4,36+n,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);w(36,'data');v.setUint32(40,n,true);u.fill(128,44);
+  let b='';for(const x of u)b+=String.fromCharCode(x);quiet=document.createElement('audio');quiet.setAttribute('playsinline','');quiet.loop=true;quiet.src='data:audio/wav;base64,'+btoa(b)}if(quiet.paused)quiet.play().catch(()=>{})}
+function label(){const b=$('bMute');if(b)b.textContent=muted?'Muted':ac&&ac.state!=='running'?'Tap for sound':'Sound'}
+function rouse(){if(!ac||muted||document.hidden)return;hush();if(ac.state!=='running')ac.resume?.()?.then?.(label,()=>{})}
+for(const e of['pointerup','touchend','click','keydown'])addEventListener(e,rouse,{capture:true,passive:true});
+function wake(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}if(!ac){try{ac=new(window.AudioContext||webkitAudioContext)()}catch{return}master=ac.createGain();master.gain.value=muted?0:LOUD;ac.onstatechange=label;if(touch){const c=ac.createDynamicsCompressor();c.threshold.value=-10;c.knee.value=6;c.ratio.value=12;c.attack.value=.003;c.release.value=.2;master.connect(c).connect(ac.destination)}else master.connect(ac.destination);
+  const n=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),d=n.getChannelData(0);let l=0;for(let i=0;i<d.length;i++){l=l*.98+(Math.random()*2-1)*.02;d[i]=l*6}noiseBuf=n;street(n)}hush();ac.resume?.()}
 let noiseBuf,hum;
 function tone(f,d,{type='sine',v=.2,to,at=0}={}){if(!ac)return;const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(master);o.start(t);o.stop(t+d)}
 function hiss(d,v,f=2000,at=0){if(!ac)return;const t=ac.currentTime+at,s=ac.createBufferSource(),b=ac.createBiquadFilter(),g=ac.createGain();s.buffer=noiseBuf;b.type='bandpass';b.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(b).connect(g).connect(master);s.start(t,Math.random());s.stop(t+d)}
@@ -662,9 +670,9 @@ $('c').addEventListener('pointerdown',e=>{Object.assign(drag,{on:true,x:e.client
 addEventListener('pointermove',e=>{if(!drag.on)return;drag.dx=e.clientX-drag.x;drag.dy=e.clientY-drag.y;drag.far=Math.max(drag.far,Math.hypot(drag.dx,drag.dy));if(Math.abs(drag.dx)>55)drag.x=e.clientX-Math.sign(drag.dx)*55});
 const up=()=>{if(drag.on&&drag.far<12&&performance.now()-drag.t<260&&G.mode==='play')jump();drag.on=false};addEventListener('pointerup',up);addEventListener('pointercancel',()=>drag.on=false);
 $('bJump').onpointerdown=e=>{e.stopPropagation();jump()};$('bSide').onpointerdown=e=>{e.stopPropagation();shout()};
-$('bPause').onclick=()=>pause();$('bMute').onclick=e=>{mute();e.target.blur()};
-function mute(){muted=!muted;if(master)master.gain.value=muted?0:.5;$('bMute').textContent=muted?'Muted':'Sound'}
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.mode==='play')pause()});addEventListener('blur',()=>{for(const k in keys)keys[k]=0;drag.on=false});
+$('bPause').onclick=()=>pause();let asleep=false;$('bMute').onpointerdown=()=>{asleep=!muted&&!!ac&&ac.state!=='running'};$('bMute').onclick=e=>{if(asleep){asleep=false;wake()}else mute();e.target.blur()};
+function mute(){muted=!muted;if(master)master.gain.value=muted?0:LOUD;if(muted)quiet?.pause();else rouse();label()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(G.mode==='play')pause();quiet?.pause();ac?.suspend?.()}else rouse()});addEventListener('blur',()=>{for(const k in keys)keys[k]=0;drag.on=false});
 
 /* ───────── Player actions ───────── */
 function jump(){if(G.air){G.buf=.15;return}if(G.fall>0||G.stun>.35)return;G.vy=JUMP;G.air=true;tone(260,.16,{type:'triangle',v:.16,to:520})}
@@ -837,7 +845,7 @@ function menu(){load(0);G.mode='menu';old.h=-1;card({menu:1,head:'Footpath',deva
  $('routes').replaceChildren(...ROUTES.map((r,i)=>{const b=document.createElement('button');b.innerHTML=`<span>${r.name}<small>${r.dist} m to ${r.to==='home'?'home':'the '+r.to}, burn ${r.goal} kcal</small></span><b>${best[i]?'Best '+clock(best[i]):'Play'}</b>`;b.onclick=()=>begin(i);return b}))}
 function begin(i){wake();decode();replies=[];load(i);Object.assign(G,{mode:'play',tip:0,tipJ:0,warn:0,});old.h=-1;$('card').hidden=true;$('hud').hidden=false;$('pads').hidden=!touch;document.activeElement?.blur();acc=0;hud();note('Burn '+ROUTES[i].goal+' kcal on the way',2.2)}
 function pause(){G.mode='pause';card({head:'Paused',deva:'ज़रा रुकिए',text:'The traffic is waiting for you. Politely, for once.',acts:[['Resume',resume],['Restart',()=>begin(G.lv)],['All walks',menu]]})}
-function resume(){G.mode='play';$('card').hidden=true;$('hud').hidden=false;document.activeElement?.blur()}
+function resume(){wake();G.mode='play';$('card').hidden=true;$('hud').hidden=false;document.activeElement?.blur()}
 function finish(won,why){G.mode='end';const L=ROUTES[G.lv],k=Math.floor(G.kcal),sec=Math.floor(G.time),pc=Math.round(G.real/G.t*100),dist=Math.round(-G.z);G.won=won;
  let rec=false;if(won&&(!best[G.lv]||sec<best[G.lv])){best[G.lv]=sec;rec=true;try{localStorage.setItem('footpath-time',JSON.stringify(best))}catch{}}
  (won?[523,659,784,1047]:[330,262,196]).forEach((f,i)=>tone(f,.32,{type:'triangle',v:.21,at:.1+i*.13}));
