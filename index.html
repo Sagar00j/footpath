@@ -96,7 +96,7 @@ h1{font:400 clamp(58px,11vw,84px)/.95 Modak,"Baloo 2",sans-serif;color:var(--yel
 <div id="card"><div class="sheet"><div class="in">
   <div id="deva">पैदल चलने वालों के लिए</div>
   <h1 id="head">Footpath</h1>
-  <p id="blurb">The doctor said walk and burn calories. The city left little place to walk. There is no finish line: stay on your feet for as long as you can.</p>
+  <p id="blurb">The city left no place to walk. There is no finish line: stay on your feet for as long as you can.</p>
   <dl id="keys"></dl>
   <ul id="stars" hidden></ul>
   <div id="stats" hidden></div>
@@ -957,7 +957,7 @@ $('keys').innerHTML=(touch?[['Drag','steer, pull down to stop'],['Tap','jump hol
 function card(o){$('card').hidden=false;$('hud').hidden=true;$('head').textContent=o.head;$('deva').textContent=o.deva;$('blurb').textContent=o.text;$('keys').hidden=!o.menu;$('routes').hidden=!o.menu;$('acts').hidden=!!o.menu;$('stats').hidden=!o.stats;$('stars').hidden=!o.stars;if(o.stars)$('stars').innerHTML=o.stars.map(([ok,t])=>`<li class="${ok?'ok':''}">${t}</li>`).join('');
  if(o.stats)$('stats').innerHTML=o.stats.map(([a,b])=>`<div><strong>${a}</strong>${b}</div>`).join('');
  if(o.acts){$('acts').replaceChildren(...o.acts.map(([t,f])=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;return b}));$('acts').firstChild.focus()}}
-const DARE='The doctor said walk. The city left no place to walk. There is no finish line: stay on your feet for as long as you can. The street gets faster, tighter and busier, and every knock drains your health.';
+const DARE='The city left no place to walk. There is no finish line: stay on your feet for as long as you can. The street gets faster, tighter and busier, and every knock drains your health.';
 function menu(){load();G.mode='menu';old.h=-1;card({menu:1,head:'Footpath',deva:'पैदल चलने वालों के लिए',text:DARE});
  const b=document.createElement('button');b.innerHTML=`<span>Start walking<small>${best.sec?`Best: ${clock(best.sec)} and ${best.dist} m`:'How long can you survive?'}</small></span><b>Play</b>`;b.onclick=begin;$('routes').replaceChildren(b)}
 function begin(){wake();decode();replies=[];load();Object.assign(G,{mode:'play',tip:0,tipJ:0,warn:0,});old.h=-1;$('card').hidden=true;$('hud').hidden=false;$('pads').hidden=!touch;document.activeElement?.blur();acc=0;hud();note('Keep walking. Survive!',2.2)}
