@@ -1,10 +1,10 @@
 # Footpath
 
-A 3D browser game about going for a walk on an Indian footpath.
+An endless 3D survival walk on an Indian footpath, in your browser.
 
-The doctor said walk and burn calories. The city left little place to walk. Burn your calorie goal and reach the destination in the least time, past scooters, stalls, dogs, cows, roadworks and a footpath that keeps changing width and surface.
+Just keep walking. There is no finish. Scooters, stalls, dogs, cows, roadworks, garbage and balcony water drain your health, and the footpath gets harder the further you go. Coconut water and juice give a little energy back. When your health runs out, the walk is over.
 
-**Play:** https://sagar00j.github.io/footpath/
+**Play:** https://footpath.life
 
 ## Controls
 
@@ -21,4 +21,4 @@ The game is in `index.html` and its recorded sounds are in `sounds.js`. Keep the
 
 ## Credits
 
-Built with [three.js](https://threejs.org). Every footpath is different, and this street mixes examples. Some details come from the [Andheri walkability walk](https://questionofcities.org/mapping-neighbourhoods-one-by-one-to-improve-walkability/) by Question of Cities. Voices, music and sound effects were made with ElevenLabs.
+Built with [three.js](https://threejs.org). Every footpath is different, and this street mixes examples. Voices, music and sound effects were made with ElevenLabs.
