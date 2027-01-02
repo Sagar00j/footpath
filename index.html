@@ -747,11 +747,10 @@ function fillBlock(q,i){const S=GEN.side[q],L=ROUTES[moodOf(i)],lev=levels[q][i]
    if(i)extras(q,top,lev,p);
    if(i%2)for(let y=top-20;y>top-BLOCK+6;y-=12){const b=P.bunting(L.rain?1:0);put(b,0,y,0,0,'deco');b.position.set(q?CX-1:0,0,y)}
    GEN.wide[q][i]=0;other=false}
-/* The everyday crowd on top of all that: shoppers at the counters, walkers both ways, people waiting on the divider */
+/* The everyday crowd on top of all that: shoppers at the counters, walkers both ways */
 function extras(q,top,lev,p){const clearAt=(x,z,w,d)=>{const X=mx2(q,x);return !segAt(q,z).none&&x-w>edgeAt(q,z)&&!things.some(t=>!t.gone&&t.kind!=='deco'&&t.side!==1-q&&Math.abs(t.z-z)<t.d+d&&Math.abs(t.x-X)<t.w+w)};
  for(let z=top-GAP-4;z>top-BLOCK+4;z-=rnd(3.5,8)*lerp(1,.7,p)){const y=z,g=segAt(q,y);if(!g.flex||WALL-edgeAt(q,y)<3.7||!clearAt(1.86,y,.5,1.7))continue;const o=still(pick([0,1,2,3,4,5,6,7,8]));o.rotation.y=(q?-1:1)*(Math.PI/2+rnd(-.5,.5));put(o,0,y,.17,.18,'solid',{person:true,talk:'bump',side:q});const t=things[things.length-1];t.x=mx2(q,1.86);o.position.set(t.x,ground(t.x,y),y);t.fl=o.position.y}
- const n=[2,3,4][lev]+Math.round(p*3);for(let k=0;k<n;k++)for(let tries=0;tries<5;tries++){const z=top-GAP-4-rnd(BLOCK-GAP-8),x=rnd(-1.5,1.4);if(!segAt(q,z).flex||!clearAt(x,z,.5,1.2))continue;const away=Math.random()<.45,h=human(0,z,away?Math.PI:0,{vz:away?-rnd(1.3,2):rnd(1.2,1.9),wait:34,homeX:undefined,w:.22,talk:away?'stroll':'bump'});h.x=mx2(q,x);h.o.position.set(h.x,ground(h.x,z),z);break}
- if(!q)for(let z=top-GAP-rnd(4,14);z>top-BLOCK;z-=rnd(9,24)){const m=pick([1,1,2,3]);for(let k=0;k<m;k++){const o=still(pick([0,1,2,3,4,5,6,7,8]));put(o,0,z-k*.62,0,0,'deco');o.position.set(MID+rnd(-.08,.08),.42,z-k*.62);o.rotation.y=pick([1,-1])*Math.PI/2+rnd(-.5,.5)}}}
+ const n=[3,4,5][lev]+Math.round(p*3);for(let k=0;k<n;k++)for(let tries=0;tries<5;tries++){const z=top-GAP-4-rnd(BLOCK-GAP-8),x=rnd(-1.5,1.4);if(!segAt(q,z).flex||!clearAt(x,z,.5,1.2))continue;const away=Math.random()<.45,h=human(0,z,away?Math.PI:0,{vz:away?-rnd(1.3,2):rnd(1.2,1.9),wait:34,homeX:undefined,w:.22,talk:away?'stroll':'bump'});h.x=mx2(q,x);h.o.position.set(h.x,ground(h.x,z),z);break}}
 function bigOne(k){note({rush:'Office crowd! Find a gap',baraat:'Baraat! Dancing burns extra',dogs:'Dogs! Free cardio. Shout!'}[k],2.6);if(k!=='dogs'){horn('truck',.1);return}
  G.chase=10+5*hard(-G.z);G.gap=10;bark();for(const p of pack)drop(p.o);pack.length=0;['#c58a4d','#5a4336','#e6cfa6'].forEach((c,i)=>{const d=P.rundog(c);world.add(d);pack.push({o:d,x:G.x+(i-1)*.9,i})})}
 /* One small job at a time, so the walk never stutters. Returns false when there is enough street ahead */
