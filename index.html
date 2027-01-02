@@ -285,6 +285,8 @@ function person(k,o={}){const key='p'+k;const T=cache[key]||(cache[key]=keep((()
   const l=new Build();if(!saree)l.box(.16,.76,.18,0,-.38,0,pant);l.box(.15,.08,.28,0,-.78,o.back?-.04:.04,'#3a2417');
   const a=new Build();a.box(.11,.32,.13,0,-.15,0,shirt);a.box(.09,.3,.1,0,-.44,0,skin);
   const g=new THREE.Group();g.add(t.done());for(const s of[-1,1]){const q=l.done();q.position.set(s*.11,.82,0);g.add(q)}for(const s of[-1,1]){const q=a.done();q.position.set(s*.285,1.4,0);g.add(q)}return g})()));return T.clone(true)}
+/* Somebody standing still: the same figure baked into one piece, so a crowd costs little to draw */
+const still=k=>make('still'+k,()=>{const p=person(k),b={p:[],n:[],c:[]};p.updateMatrixWorld(true);p.traverse(m=>{if(!m.geometry)return;const g=m.geometry.clone().applyMatrix4(m.matrixWorld);for(const[k,a]of[['p','position'],['n','normal'],['c','color']])for(const v of g.attributes[a].array)b[k].push(v)});const g=new Build().geo(b),m=new THREE.Mesh(g,matSolid),G=new THREE.Group();m.castShadow=true;m.receiveShadow=true;G.add(m);return G});
 function stride(p,ph,a){const c=p.children;if(c.length<5)return;const s=Math.sin(ph)*a;c[1].rotation.x=s;c[2].rotation.x=-s;c[3].rotation.x=-s*.8;c[4].rotation.x=s*.8;c[0].position.y=Math.abs(Math.cos(ph))*.05*a}
 
 /* ───────── Things on the footpath ───────── */
@@ -508,6 +510,7 @@ function addSeg(q,z0,len,type,calm){const T=SEGT[type],g={...T,type,z0,z1:z0-len
 /* Signal cycle: vehicles stop, a clear gap, walk, then time to finish crossing before they move */
 const CYCLE=15,sig=c=>(G.t+c.off)%CYCLE,inWalk=c=>c.type==='signal'&&sig(c)>2.4&&sig(c)<6.8,stopCars=c=>c.type==='signal'&&sig(c)<10.4,walkIn=c=>sig(c)<2.4?2.4-sig(c):CYCLE+2.4-sig(c),walkLeft=c=>6.8-sig(c);
 const G={mode:'menu',lv:0},world=new THREE.Group();scene.add(world);
+const MAXCARS=touch?26:34;
 const MID=-8.4,CX=-16.8,LANES=[{x:-3.85,v:11},{x:-6.45,v:13},{x:-10.35,v:-14},{x:-12.95,v:-12}];
 let other=false,things=[],events=[],cars=[],flying=[],chunks=[],levels=[[],[]],rainMesh;
 let fit=-2.25;const near=x=>x<=-2.25?x+fit+2.25:x>=WALL?x:fit+(x+2.25)*(WALL-fit)/(WALL+2.25);   // squeezes or spreads a piece over the real width
@@ -515,7 +518,7 @@ const mx=x=>other?CX-near(x):near(x),loc=x=>x<MID?CX-x:x,sideOf=x=>x<MID?1:0,inG
 const shade=new THREE.Mesh(new THREE.CircleGeometry(.36,16),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.3}));shade.rotation.x=-Math.PI/2;scene.add(shade);
 /* thing: x,z half-sizes w,d, height h, kind solid|trip|hole|bike|zone|deco */
 function put(o,x,z,w,d,kind,ex={}){const X=mx(x);const fl=ground(X,z);o.position.set(X,fl,z);world.add(o);const t={o,x:X,z,w,d,kind,h:2,fl,side:other?1:0,...ex};things.push(t);return t}
-const human=(x,z,face,ex={})=>{const lady=ex.lady??(Math.random()<.36),p=person(pick(lady?[1,4,7]:[0,2,3,5,6,8]));p.rotation.y=other?-face:face;return put(p,x,z,.27,.24,'solid',{person:true,folk:1,talk:'bump',homeX:mx(x),ph:rnd(6),...ex,lady})};
+const human=(x,z,face,ex={})=>{const lady=ex.lady??(Math.random()<.36),k=pick(lady?[1,4,7]:[0,2,3,5,6,8]),p=person(k);p.add(still(k));p.children[5].visible=false;p.rotation.y=other?-face:face;return put(p,x,z,.27,.24,'solid',{person:true,folk:1,talk:'bump',homeX:mx(x),ph:rnd(6),...ex,lady,lod:1})};
 function say2(t,text,d){t.upd=()=>{if(!t.said&&G.z-t.z<d&&G.z>t.z&&sideOf(G.x)===t.side){t.said=1;say(TALK[text]?chat(text):text,()=>V.set(t.x,2.4,t.z),'',2.2)}}}
 /* What people on the street say. Blunt, teasing, helpful, busy: mixed on purpose, never abusive.
    chat(kind) goes through a kind's lines in random order before repeating any. */
@@ -741,8 +744,14 @@ function fillBlock(q,i){const S=GEN.side[q],L=ROUTES[moodOf(i)],lev=levels[q][i]
     while(z>g.z1){let k;if(queued.length)k=queued.shift();else if(lev===0){if(!S.obag.length)S.obag=shuffle(L.open);k=S.obag.pop()}else{if(!S.bag.length)S.bag=shuffle(L.mix);k=S.bag.pop();if(k===S.last){S.bag.unshift(k);k=S.bag.pop()||k}}
      let a=(ROOM[k]||1.5)/2;if(z-2*a-(LEAD[k]||0)<g.z1+1){if(MOVERS.includes(k)&&!owed.includes(k))owed.push(k);if(z-4<g.z1+1)break;k=pick(['hole','clear','slabs']);a=1.5}S.last=k;z-=a+(LEAD[k]||0);if(z-a<g.z1)break;fit=narrowest(q,z+a+1.5,z-a-1.5);if(WALL-fit<(NEED[k]||0)){if(MOVERS.includes(k)&&!owed.includes(k))owed.push(k);k=pick(['clear','sheet','scooters','uncles','slabs']);const a2=(ROOM[k]||1.5)/2;if(a2>a){z-=a2-a;a=a2;if(z-a<g.z1){fit=-2.25;break}}fit=narrowest(q,z+a+1.5,z-a-1.5)}PIECE[k](z);fit=-2.25;z-=a+STEP[lev]*lerp(1.1,.5,p)}}
    for(const k of queued)if(MOVERS.includes(k)&&!owed.includes(k))owed.push(k);S.owed=owed.slice(0,3);
+   if(i)extras(q,top,lev,p);
    if(i%2)for(let y=top-20;y>top-BLOCK+6;y-=12){const b=P.bunting(L.rain?1:0);put(b,0,y,0,0,'deco');b.position.set(q?CX-1:0,0,y)}
    GEN.wide[q][i]=0;other=false}
+/* The everyday crowd on top of all that: shoppers at the counters, walkers both ways, people waiting on the divider */
+function extras(q,top,lev,p){const clearAt=(x,z,w,d)=>{const X=mx2(q,x);return !segAt(q,z).none&&x-w>edgeAt(q,z)&&!things.some(t=>!t.gone&&t.kind!=='deco'&&t.side!==1-q&&Math.abs(t.z-z)<t.d+d&&Math.abs(t.x-X)<t.w+w)};
+ for(let z=top-GAP-4;z>top-BLOCK+4;z-=rnd(3.5,8)*lerp(1,.7,p)){const y=z,g=segAt(q,y);if(!g.flex||WALL-edgeAt(q,y)<3.7||!clearAt(1.86,y,.5,1.7))continue;const o=still(pick([0,1,2,3,4,5,6,7,8]));o.rotation.y=(q?-1:1)*(Math.PI/2+rnd(-.5,.5));put(o,0,y,.17,.18,'solid',{person:true,talk:'bump',side:q});const t=things[things.length-1];t.x=mx2(q,1.86);o.position.set(t.x,ground(t.x,y),y);t.fl=o.position.y}
+ const n=[2,3,4][lev]+Math.round(p*3);for(let k=0;k<n;k++)for(let tries=0;tries<5;tries++){const z=top-GAP-4-rnd(BLOCK-GAP-8),x=rnd(-1.5,1.4);if(!segAt(q,z).flex||!clearAt(x,z,.5,1.2))continue;const away=Math.random()<.45,h=human(0,z,away?Math.PI:0,{vz:away?-rnd(1.3,2):rnd(1.2,1.9),wait:34,homeX:undefined,w:.22,talk:away?'stroll':'bump'});h.x=mx2(q,x);h.o.position.set(h.x,ground(h.x,z),z);break}
+ if(!q)for(let z=top-GAP-rnd(4,14);z>top-BLOCK;z-=rnd(9,24)){const m=pick([1,1,2,3]);for(let k=0;k<m;k++){const o=still(pick([0,1,2,3,4,5,6,7,8]));put(o,0,z-k*.62,0,0,'deco');o.position.set(MID+rnd(-.08,.08),.42,z-k*.62);o.rotation.y=pick([1,-1])*Math.PI/2+rnd(-.5,.5)}}}
 function bigOne(k){note({rush:'Office crowd! Find a gap',baraat:'Baraat! Dancing burns extra',dogs:'Dogs! Free cardio. Shout!'}[k],2.6);if(k!=='dogs'){horn('truck',.1);return}
  G.chase=10+5*hard(-G.z);G.gap=10;bark();for(const p of pack)drop(p.o);pack.length=0;['#c58a4d','#5a4336','#e6cfa6'].forEach((c,i)=>{const d=P.rundog(c);world.add(d);pack.push({o:d,x:G.x+(i-1)*.9,i})})}
 /* One small job at a time, so the walk never stutters. Returns false when there is enough street ahead */
@@ -763,9 +772,9 @@ function load(){G.t=0;world.traverse(o=>{if(o.geometry&&!o.geometry.userData.sha
  if(!rainMesh){const a=[];for(let i=0;i<900;i++){const x=rnd(-14,8),y=rnd(0,12),z=rnd(-26,6);a.push(x,y,z,x+.05,y-.5,z+.06)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(a,3));rainMesh=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:'#cfd6ff',transparent:true,opacity:.42}));rainMesh.frustumCulled=false;scene.add(rainMesh)}
  mood(0,true);
  Object.assign(G,{x:0,y:.18,z:0,vy:0,air:false,ph:0,time:0,mark:1,hard:0,hp:FULL,near:0,stun:0,inv:0,boost:0,shout:0,fall:0,shake:0,hits:0,t:0,blockT:0,lateral:0,stains:0,chase:0,gap:9,slow:0,flash:0,buf:0,
-  hr:.15,kcal:0,eaten:0,real:0,stops:0,sp:0,moving:true,dance:0,behind:0,hold:'',bare:0,floor:.18,tipT:0,chatT:0,still:0,slip:0,slipX:null,narrowT:0,slowing:false,trail:[1.5,.5],here:-1,crossings:0,wasSide:0,wait:false,tick:0});
+  hr:.15,kcal:0,eaten:0,real:0,stops:0,sp:0,moving:true,dance:0,behind:0,hold:'',bare:0,floor:.18,tipT:0,chatT:0,still:0,slip:0,slipX:null,narrowT:0,slowing:false,trail:[.6,.3],roadT:0,roadTip:0,here:-1,crossings:0,wasSide:0,wait:false,tick:0});
  while(build());
- G.x=0;for(let z=12;z>-100;z-=rnd(14,26))spawn(pick(['auto','taxi','car','bus','bike']),pick([2,3]),z);for(let z=-55;z>-100;z-=rnd(18,28))spawn(pick(['auto','taxi','car','bike']),pick([0,1]),z);
+ G.x=0;for(let z=12;z>-100;z-=rnd(8,15))spawn(pick(['auto','taxi','car','bus','bike']),pick([2,3]),z);for(let z=-40;z>-100;z-=rnd(9,16))spawn(pick(['auto','taxi','car','bike']),pick([0,1]),z);
  says.forEach(q=>q.el.remove());says.length=0;cam.x=0;cam.z=0;me.visible=true;me.rotation.set(0,0,0)}
 
 /* ───────── Speech labels ───────── */
@@ -896,22 +905,26 @@ const swerve=Math.abs(G.lateral)>2.4,moving=G.sp>pace*.8&&G.fall<=0,free=moving&
  // Street dogs
  if(G.chase>0){G.chase-=dt;G.gap=Math.min(11,G.gap+(G.sp-pace-DOG_EDGE)*dt);if(Math.random()<dt*(G.gap<4?3:1))bark();if(G.gap<.8){hurt('Dog bite!',false,HARM.bite);G.gap=11}if(G.chase<=0){praise('Dogs gave up!');tone(523,.4,{type:'triangle',v:.2,to:1046})}if(G.mode!=='play')return}
  for(const p of pack){p.x=lerp(p.x,G.x+(p.i-1)*.75,.05);if(G.chase<=0)G.gap+=dt*2;p.o.position.set(p.x,ground(p.x,G.z)+Math.abs(Math.sin(G.t*13+p.i))*.16,G.z+Math.max(.7,G.gap)+p.i*.5);p.o.rotation.x=Math.sin(G.t*13+p.i)*.14}
- // Traffic: near half comes at you, far half comes from behind
- for(const h of[0,1]){G.trail[h]-=dt;if(G.trail[h]<=0){G.trail[h]=rnd(lerp(1.9,.8,P0),lerp(3.1,1.4,P0))*(h?1.25:1);const lane=h?pick([2,3]):Math.random()<.6?0:1;spawn(pick(lane===0||lane===3?['auto','auto','bus','taxi','bike','truck']:['car','taxi','auto','bike','car']),lane,h?G.z+58:G.z-88)}}
- for(const c of cars){const v0=Math.abs(LANES[c.lane].v),dir=Math.sign(LANES[c.lane].v),front=dir*c.z+c.d;let go=v0;
+ // Traffic: near half comes at you, far half comes from behind and is always faster than you are.
+ // Run on the road and it thickens, mostly in the lane you are in
+ const onRoad=!safe&&!inGap(G.z);G.roadT=onRoad?Math.min(8,G.roadT+dt):Math.max(0,G.roadT-dt*2);if(G.roadT>3&&!G.roadTip){G.roadTip=1;note('This is the road! Get off it',2)}
+ for(const h of[0,1]){G.trail[h]-=dt*(h===q?1+G.roadT*.09:1);if(G.trail[h]<=0){G.trail[h]=rnd(lerp(1,.55,P0),lerp(1.7,.95,P0));const mine=onRoad&&h===q&&Math.random()<.7,L=h?[2,3]:[0,1],lane=mine?L.reduce((a,b)=>Math.abs(LANES[a].x-G.x)<Math.abs(LANES[b].x-G.x)?a:b):pick(L);
+  spawn(pick(lane===0||lane===3?['auto','auto','bus','taxi','bike','truck','bike']:['car','taxi','auto','bike','car','bike']),lane,h?G.z+46:G.z-88)}}
+ for(const c of cars){const v0=c.lane>1?Math.max(12,pace+c.rush):Math.abs(LANES[c.lane].v),dir=Math.sign(LANES[c.lane].v),front=dir*c.z+c.d;let go=v0;
   const lim=(gap,s)=>{go=Math.min(go,Math.sqrt(16*Math.max(0,gap-1))+s)};
-  for(const o of cars)if(o!==c&&o.lane===c.lane){const g=dir*o.z-o.d-front;if(g>-1&&g<40)lim(g-1,o.s)}
-  const i0=Math.round(-c.z/BLOCK);for(let i=Math.max(1,i0-1);i<=i0+1;i++){const X=xing[i];if(!X)continue;const g=(dir>0?-i*BLOCK-GAP-1:i*BLOCK-1)-front;if(g<-.6||g>45)continue;const need=c.s*c.s/2/Math.max(.5,g);
-   if(stopCars(X)&&need<11)lim(g+1,0);else if((X.type==='signal'||X.type==='zebra'&&c.kind)&&need<9&&!offRoad(G.x,G.z)&&-G.z>i*BLOCK-2&&-G.z<i*BLOCK+GAP+2)lim(g+1,0)}
-  c.s+=clamp(go-c.s,-13*dt,5*dt);c.s=Math.max(0,c.s)}
- for(let i=cars.length;i--;){const c=cars[i],dir=Math.sign(LANES[c.lane].v),fromBack=dir<0;c.z+=dir*c.s*dt;c.o.position.z=c.z;{const lq=c.lane>1?1:0;let out=0;for(const a of[-4,0,5,10,15])out=Math.max(out,-2.25-edgeAt(lq,c.z+dir*a));c.x=lerp(c.x,LANES[c.lane].x+(lq?out:-out),.09);c.o.position.x=c.x}
+  for(const o of cars)if(o!==c&&o.lane===c.lane){const g=dir*o.z-o.d-front;if(g>-3&&g<40){lim(g-2,o.s);if(g<2.5)go=Math.min(go,o.s*.9)}}
+  const i0=Math.round(-c.z/BLOCK);for(let i=Math.max(1,i0-1);i<=i0+1;i++){const X=xing[i];if(!X||dir<0&&-G.z>i*BLOCK+GAP+3)continue;const g=(dir>0?-i*BLOCK-GAP-1:i*BLOCK-1)-front;if(g<-.6||g>45)continue;const need=c.s*c.s/2/Math.max(.5,g);
+   if(stopCars(X)&&need<17)lim(g+1,0);else if((X.type==='signal'||X.type==='zebra'&&c.kind)&&need<9&&!offRoad(G.x,G.z)&&-G.z>i*BLOCK-2&&-G.z<i*BLOCK+GAP+2)lim(g+1,0)}
+  c.s+=clamp(go-c.s,-26*dt,5*dt);c.s=Math.max(0,c.s)}
+ for(let i=cars.length;i--;){const c=cars[i],dir=Math.sign(LANES[c.lane].v),fromBack=dir<0;c.z+=dir*c.s*dt;c.o.position.z=c.z;{const lq=c.lane>1?1:0;let out=0;for(const a of[-4,0,5,10,15])out=Math.max(out,-2.25-edgeAt(lq,c.z+dir*a));{const L=LANES[c.lane].x,inner=c.lane===1||c.lane===2,mid=1.3-c.w-(inner?.06:.3),side=inner?1.72-c.w:1.2-c.w,toMid=(lq?1:-1)*(inner?-1:1),d0=(fromBack?c.z-G.z:G.z-c.z)-c.d,cl=Math.max(2,fromBack?c.s-G.sp:c.s+G.sp);
+   let to=c.sway;if(onRoad&&lq===q&&c.pushy&&d0>cl*1.1&&d0<60)to=(G.x-L)*toMid;c.off+=clamp(clamp(to,-Math.max(0,side),Math.max(0,mid))-c.off,-1.7*dt,1.7*dt);c.x=lerp(c.x,L+(lq?out:-out)+c.off*toMid,.12)};c.o.position.x=c.x}
   c.o.position.y=Math.abs(Math.sin(c.z*2))*.02;const dz=fromBack?c.z-G.z:G.z-c.z,close=fromBack?c.s-G.sp:c.s+G.sp,lap=Math.abs(G.x-c.x)-c.w-R;
-  if(!c.honk&&c.s>4&&dz<close*(fromBack?2.5:1.9)&&dz>0&&lap<1.1&&!safe){c.honk=1;horn(c.k,.13);if(fromBack){G.behind=2;G.behindBy=''}else say(c.k==='bus'||c.k==='truck'?'BHOMMM!':'PEEP PEEP!',()=>V.set(c.x,c.k==='bus'?3.8:2.4,c.z),'horn',1.5)}
+  if(!c.honk&&c.s>4&&dz<close*(fromBack?2.5:1.9)&&dz>0&&lap<1.1&&!safe){c.honk=1;horn(c.k,.13);if(fromBack){G.behind=2;G.behindBy={bus:'Bus',auto:'Auto',truck:'Truck',bike:'Motorbike',taxi:'Taxi'}[c.k]||'Car';G.behindBy+=' behind you'}else say(c.k==='bus'||c.k==='truck'?'BHOMMM!':'PEEP PEEP!',()=>V.set(c.x,c.k==='bus'?3.8:2.4,c.z),'horn',1.5)}
   if(lap<0&&Math.abs(dz)<c.d+R&&G.fall<=0&&G.y<1.3){if(c.s<2.5){const pz=c.d+R-Math.abs(dz);if(-lap<pz)G.x+=Math.sign(G.x-c.x||1)*-lap;else G.z+=Math.sign(G.z-c.z||1)*pz}else{hurt({bus:'Hit by a bus!',auto:'Hit by an auto!',truck:'Hit by a truck!',bike:'Hit by a bike!'}[c.k]||'Hit by a car!',true,HARM[c.k]||40);if(G.hp>0)say(chat('road'),()=>V.set(c.x,c.k==='bus'?3.8:2.5,Math.min(c.z,G.z-3)),'horn',1.8);if(G.mode!=='play')return}}
   if(!c.near&&dz<-c.d){c.near=1;if(lap<.55&&c.s>5&&G.inv<=0&&!safe)miss()}
   if(c.z>G.z+(fromBack?62:16)||c.z<G.z-112){world.remove(c.o);cars.splice(i,1)}}
  }
-function spawn(k,lane,z){if(cars.some(c=>c.lane===lane&&Math.abs(c.z-z)<13))return;const o=VEH[k].f(),{x,v}=LANES[lane];o.position.set(x,0,z);if(v<0)o.rotation.y=Math.PI;world.add(o);cars.push({o,k,x,z,lane,s:Math.abs(v),kind:Math.random()<.55,w:VEH[k].w,d:VEH[k].l})}
+function spawn(k,lane,z){const d=VEH[k].l;const{x,v}=LANES[lane],dir=Math.sign(v),s0=Math.abs(v)+(v<0?Math.max(0,G.sp-6):0);if(cars.length>=MAXCARS||cars.some(c=>{if(c.lane!==lane)return false;const g=dir*(c.z-z);return Math.abs(g)<c.d+d+4||g>0&&g-c.d-d-4<(s0*s0-c.s*c.s)/20}))return;const o=VEH[k].f();o.position.set(x,0,z);if(v<0)o.rotation.y=Math.PI;world.add(o);cars.push({o,k,x,z,lane,s:s0,kind:Math.random()<.55,w:VEH[k].w,d,off:0,sway:rnd(-.25,.25),rush:rnd(5.5,9),pushy:Math.random()<.75})}
 function miss(){G.near++;praise(chat('near'));slowmo(.28);tone(900,.2,{type:'triangle',v:.15,to:1400})}
 
 /* ───────── Picture, every frame ───────── */
@@ -919,6 +932,7 @@ const look=new THREE.Vector3();
 function frame(dt,t){
  for(const[o,z,h=0]of chunks)o.visible=z-h<cam.z+24&&z+h>cam.z-118;
  for(const g of signals){const w=inWalk(g.c);g.W.visible=w&&(walkLeft(g.c)>1.6||t*4%2<1);g.R.visible=!w}
+ for(const x of things)if(x.lod){const a=cam.z-x.z>20;if(x.far!==a){x.far=a;for(let i=0;i<6;i++)x.o.children[i].visible=i===5?a:!a}}
  for(const x of things)if(x.o)x.o.visible=!x.gone&&!x.hide&&x.z<cam.z+(x.board?-5:x.tall&&G.mode!=='menu'?1.6:12)&&x.z>cam.z-95;
  for(let i=flying.length;i--;){const f=flying[i];f.t+=dt;if(f.t<0){f.o.visible=true;continue}if(!f.p){f.p=1;if(!f.quiet)burst(f.x,.6,f.o.position.z,'#cdb891',8,2.5);if(!f.quiet&&Math.abs(f.o.position.z-cam.z)<30)hiss(.12,.3,800)}f.o.visible=true;f.o.position.y=.18+f.t*3+f.t*f.t*14;f.o.rotation.z=f.t*1.5;if(f.t>1.1){world.remove(f.o);flying.splice(i,1)}}
  if(G.mode==='menu'){cam.z-=dt*(calm?0:1.1);if(cam.z<-120)cam.z=0;const w=innerWidth>900;camera.position.set(w?-3.4:-1,2.7,cam.z+4);look.set(w?-4.6:.4,w?1.9:3.4,cam.z-8);me.position.set(-1.2,ground(0,cam.z-3.2),cam.z-3.2);me.position.x=w?-.6:0;me.rotation.y=0;stride(me,t*7,calm?0:.55)}
